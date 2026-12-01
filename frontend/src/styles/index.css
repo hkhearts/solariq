@@ -1,0 +1,119 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-ink font-body text-ink-text antialiased;
+    overflow-x: hidden;
+    background-image:
+      linear-gradient(rgba(118, 170, 147, 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(118, 170, 147, 0.025) 1px, transparent 1px);
+    background-size: 52px 52px;
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-heading font-bold text-white tracking-tight;
+  }
+
+  ::selection {
+    @apply bg-emerald-400/30 text-white;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-emerald-400 ring-offset-2 ring-offset-ink;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-line bg-ink-surface shadow-soft;
+  }
+
+  .card-muted {
+    @apply rounded-xl border border-line bg-ink-mist;
+  }
+
+  .btn {
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-lg font-heading text-sm font-semibold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply btn bg-emerald-400 px-4 py-2.5 text-[#07110f] hover:bg-emerald-300;
+  }
+
+  .btn-secondary {
+    @apply btn border border-emerald-500/35 bg-emerald-500/15 px-4 py-2.5 text-emerald-300 hover:bg-emerald-500/25;
+  }
+
+  .btn-outline {
+    @apply btn border border-line bg-white/[0.03] px-4 py-2.5 text-ink-text hover:border-emerald-400/40 hover:bg-white/[0.07];
+  }
+
+  .btn-ghost {
+    @apply btn px-3 py-2 text-ink-muted hover:bg-white/5 hover:text-white;
+  }
+
+  .btn-danger {
+    @apply btn border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-rose-300 hover:bg-rose-500/20;
+  }
+
+  .field {
+    @apply w-full rounded-lg border border-line bg-[#081310] px-3.5 py-2.5 text-sm text-white placeholder:text-ink-faint focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/20 disabled:opacity-60;
+  }
+
+  .label {
+    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-ink-muted;
+  }
+
+  .badge-emerald {
+    @apply inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300;
+  }
+
+  .badge-sky {
+    @apply inline-flex items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[11px] font-semibold text-sky-400;
+  }
+
+  .badge-amber {
+    @apply inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300;
+  }
+
+  .badge-muted {
+    @apply inline-flex items-center gap-1 rounded-md border border-line bg-white/5 px-2 py-0.5 text-[11px] font-medium text-ink-muted;
+  }
+}
+
+/* Leaflet overrides for clean dark-theme integration */
+.leaflet-container {
+  background: #0b1713;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+/* Print stylesheet for customer-ready Common Report PDF export */
+@media print {
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #0f172a !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-report {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .print-report * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
