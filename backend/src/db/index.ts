@@ -435,9 +435,8 @@ async function seedDemoSuperAdminUsersAndPortfolio(db: DbAdapter): Promise<void>
 
   // 2. Populate baseline solar assets, aging, maintenance, inspections, warranties & alerts ONLY if empty
   const existingAssets = await db.query<{ count: number | string }>('SELECT COUNT(*) as count FROM solar_assets');
-  if (Number(existingAssets[0]?.count || 0) > 0) return;
-
-  const assets = [
+  if (Number(existingAssets[0]?.count || 0) === 0) {
+    const assets = [
     {
       id: 'ast_demo_001',
       code: 'SLQ-BLR-001',
@@ -601,24 +600,34 @@ async function seedDemoSuperAdminUsersAndPortfolio(db: DbAdapter): Promise<void>
       [...ins, now, now],
     );
   }
+  }
 
-  await db.execute(
-    `INSERT INTO warranty_claims (id, asset_id, claim_number, claim_status, issue_summary, submitted_date, resolution_notes, claim_amount_inr, created_by, created_at, updated_at)
-     VALUES ('wcl_demo_001','ast_demo_004','WC-2026-409','submitted','Module #3 cell voltage imbalance > 65mV under discharge','2026-11-14','OEM RMA ticket opened prior to 2027-01-15 warranty expiry',95000,'system',$1,$2)`,
-    [now, now],
-  );
+  const hasDemoAsset = await db.query<{ id: string }>("SELECT id FROM solar_assets WHERE id = 'ast_demo_004' LIMIT 1");
+  if (hasDemoAsset.length > 0) {
+    const existingClaims = await db.query<{ count: number | string }>('SELECT COUNT(*) as count FROM warranty_claims');
+    if (Number(existingClaims[0]?.count || 0) === 0) {
+      await db.execute(
+        `INSERT INTO warranty_claims (id, asset_id, claim_number, manufacturer, issue_description, claim_status, submitted_at, resolution_notes, created_by, created_at, updated_at)
+         VALUES ('wcl_demo_001','ast_demo_004','WC-2026-409','Luminous / BYD LFP','Module #3 cell voltage imbalance > 65mV under discharge','submitted','2026-11-14','OEM RMA ticket opened prior to 2027-01-15 warranty expiry','system',$1,$2)`,
+        [now, now],
+      );
+    }
 
-  const alerts = [
-    ['alt_demo_001', 'ast_demo_002', 'end_of_life', 'critical', 'Inverter End-of-Life & Expired Warranty: Pune Chakan SG50CX', 'Asset exceeded 10-year expected lifespan (10.6 yrs) with major thermal defects and expired warranty.'],
-    ['alt_demo_002', 'ast_demo_005', 'end_of_life', 'critical', 'Net Meter Replacement Due: Sriperumbudur ABB A44', 'Meter age (12.3 yrs) exceeds 10-year lifecycle threshold. Schedule replacement.'],
-    ['alt_demo_003', 'ast_demo_004', 'warranty_expiring', 'warning', 'Warranty Expiring Soon: HITEC City 100kWh BESS', 'Manufacturer warranty expires 2027-01-15 (within 45 days). Complete RMA claim WC-2026-409.'],
-  ];
-  for (const al of alerts) {
-    await db.execute(
-      `INSERT INTO engineering_alerts (id, asset_id, alert_type, severity, title, message, resolved, created_at)
-       VALUES ($1,$2,$3,$4,$5,$6,0,$7)`,
-      [...al, now],
-    );
+    const existingAlerts = await db.query<{ count: number | string }>('SELECT COUNT(*) as count FROM engineering_alerts');
+    if (Number(existingAlerts[0]?.count || 0) === 0) {
+      const alerts = [
+        ['alt_demo_001', 'demo_eol_ast_demo_002', 'end_of_life', 'critical', 'Inverter End-of-Life & Expired Warranty: Pune Chakan SG50CX', 'Asset exceeded 10-year expected lifespan (10.6 yrs) with major thermal defects and expired warranty.', 'solar_asset', 'ast_demo_002', 'expected_lifespan_years >= 10'],
+        ['alt_demo_002', 'demo_eol_ast_demo_005', 'end_of_life', 'critical', 'Net Meter Replacement Due: Sriperumbudur ABB A44', 'Meter age (12.3 yrs) exceeds 10-year lifecycle threshold. Schedule replacement.', 'solar_asset', 'ast_demo_005', 'expected_lifespan_years >= 10'],
+        ['alt_demo_003', 'demo_war_ast_demo_004', 'warranty_expiring', 'warning', 'Warranty Expiring Soon: HITEC City 100kWh BESS', 'Manufacturer warranty expires 2027-01-15 (within 45 days). Complete RMA claim WC-2026-409.', 'solar_asset', 'ast_demo_004', 'warranty_expiry_warning_days <= 90'],
+      ];
+      for (const al of alerts) {
+        await db.execute(
+          `INSERT INTO engineering_alerts (id, alert_key, alert_type, severity, title, message, entity_type, entity_id, threshold_rule, acknowledged, resolved, created_at, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,0,0,$10,$11)`,
+          [...al, now, now],
+        );
+      }
+    }
   }
 }
 
