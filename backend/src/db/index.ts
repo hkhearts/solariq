@@ -576,39 +576,50 @@ async function seedDemoSuperAdminUsersAndPortfolio(db: DbAdapter): Promise<void>
     );
   }
 
-  await db.execute(
-    `INSERT INTO maintenance_records (id, asset_id, maintenance_type, title, description, scheduled_date, completed_date, technician_name, cost_inr, status, created_by, created_at, updated_at)
-     VALUES
-     ('mnt_demo_001','ast_demo_002','corrective','IGBT Thermal Derating & Cooling Fan Overhaul','Replace degraded DC bus fan bank and inspect SPD module','2026-11-20',NULL,'Vikram Nair',18500,'overdue','system',$1,$2),
-     ('mnt_demo_002','ast_demo_001','preventive','Semi-Annual Array Cleaning & IV Curve Check','Module wash and thermal hotspot scan','2026-10-15','2026-10-16','Vikram Nair',9200,'completed','system',$1,$2),
-     ('mnt_demo_003','ast_demo_004','preventive','BESS Cell Balancing & BMS Firmware Audit','Quarterly SoH calibration and thermal check','2026-12-20',NULL,'Ananya Rao',14000,'scheduled','system',$1,$2)`,
-    [now, now],
-  );
+  const maints = [
+    ['mnt_demo_001', 'ast_demo_002', 'corrective', 'IGBT Thermal Derating & Cooling Fan Overhaul', 'Replace degraded DC bus fan bank and inspect SPD module', '2026-11-20', null, 'Vikram Nair', 18500, 'overdue'],
+    ['mnt_demo_002', 'ast_demo_001', 'preventive', 'Semi-Annual Array Cleaning & IV Curve Check', 'Module wash and thermal hotspot scan', '2026-10-15', '2026-10-16', 'Vikram Nair', 9200, 'completed'],
+    ['mnt_demo_003', 'ast_demo_004', 'preventive', 'BESS Cell Balancing & BMS Firmware Audit', 'Quarterly SoH calibration and thermal check', '2026-12-20', null, 'Ananya Rao', 14000, 'scheduled'],
+  ];
+  for (const m of maints) {
+    await db.execute(
+      `INSERT INTO maintenance_records (id, asset_id, maintenance_type, title, description, scheduled_date, completed_date, technician_name, cost_inr, status, created_by, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'system',$11,$12)`,
+      [...m, now, now],
+    );
+  }
 
-  await db.execute(
-    `INSERT INTO inspection_records (id, asset_id, inspection_type, inspector_name, scheduled_date, inspection_date, overall_rating, findings, recommendations, status, created_by, created_at, updated_at)
-     VALUES
-     ('insp_demo_001','ast_demo_002','thermal','Vikram Nair','2026-11-18','2026-11-18','major_defects','Inverter heatsink reaching 78C under 85% load; warranty expired','Schedule inverter replacement or full fan/capacitor overhaul','completed','system',$1,$2),
-     ('insp_demo_002','ast_demo_005','commissioning_audit','Ananya Rao','2026-12-12',NULL,'good','Scheduled 12-year accuracy calibration check','Verify CT burden and net metering pulse log','pending','system',$1,$2),
-     ('insp_demo_003','ast_demo_003','routine','Vikram Nair','2026-10-28','2026-10-28','excellent','Zero micro-cracks or PID signatures; PR 82.4%','Continue semi-annual preventive cleaning','completed','system',$1,$2)`,
-    [now, now],
-  );
+  const inspections = [
+    ['insp_demo_001', 'ast_demo_002', 'thermal', 'Vikram Nair', '2026-11-18', '2026-11-18', 'major_defects', 'Inverter heatsink reaching 78C under 85% load; warranty expired', 'Schedule inverter replacement or full fan/capacitor overhaul', 'completed'],
+    ['insp_demo_002', 'ast_demo_005', 'commissioning_audit', 'Ananya Rao', '2026-12-12', null, 'good', 'Scheduled 12-year accuracy calibration check', 'Verify CT burden and net metering pulse log', 'pending'],
+    ['insp_demo_003', 'ast_demo_003', 'routine', 'Vikram Nair', '2026-10-28', '2026-10-28', 'excellent', 'Zero micro-cracks or PID signatures; PR 82.4%', 'Continue semi-annual preventive cleaning', 'completed'],
+  ];
+  for (const ins of inspections) {
+    await db.execute(
+      `INSERT INTO inspection_records (id, asset_id, inspection_type, inspector_name, scheduled_date, inspection_date, overall_rating, findings, recommendations, status, created_by, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'system',$11,$12)`,
+      [...ins, now, now],
+    );
+  }
 
   await db.execute(
     `INSERT INTO warranty_claims (id, asset_id, claim_number, claim_status, issue_summary, submitted_date, resolution_notes, claim_amount_inr, created_by, created_at, updated_at)
-     VALUES
-     ('wcl_demo_001','ast_demo_004','WC-2026-409','submitted','Module #3 cell voltage imbalance > 65mV under discharge','2026-11-14','OEM RMA ticket opened prior to 2027-01-15 warranty expiry',95000,'system',$1,$2)`,
+     VALUES ('wcl_demo_001','ast_demo_004','WC-2026-409','submitted','Module #3 cell voltage imbalance > 65mV under discharge','2026-11-14','OEM RMA ticket opened prior to 2027-01-15 warranty expiry',95000,'system',$1,$2)`,
     [now, now],
   );
 
-  await db.execute(
-    `INSERT INTO engineering_alerts (id, asset_id, alert_type, severity, title, message, resolved, created_at)
-     VALUES
-     ('alt_demo_001','ast_demo_002','end_of_life','critical','Inverter End-of-Life & Expired Warranty: Pune Chakan SG50CX','Asset exceeded 10-year expected lifespan (10.6 yrs) with major thermal defects and expired warranty.','0',$1),
-     ('alt_demo_002','ast_demo_005','end_of_life','critical','Net Meter Replacement Due: Sriperumbudur ABB A44','Meter age (12.3 yrs) exceeds 10-year lifecycle threshold. Schedule replacement.','0',$1),
-     ('alt_demo_003','ast_demo_004','warranty_expiring','warning','Warranty Expiring Soon: HITEC City 100kWh BESS','Manufacturer warranty expires 2027-01-15 (within 45 days). Complete RMA claim WC-2026-409.','0',$1)`,
-    [now],
-  );
+  const alerts = [
+    ['alt_demo_001', 'ast_demo_002', 'end_of_life', 'critical', 'Inverter End-of-Life & Expired Warranty: Pune Chakan SG50CX', 'Asset exceeded 10-year expected lifespan (10.6 yrs) with major thermal defects and expired warranty.'],
+    ['alt_demo_002', 'ast_demo_005', 'end_of_life', 'critical', 'Net Meter Replacement Due: Sriperumbudur ABB A44', 'Meter age (12.3 yrs) exceeds 10-year lifecycle threshold. Schedule replacement.'],
+    ['alt_demo_003', 'ast_demo_004', 'warranty_expiring', 'warning', 'Warranty Expiring Soon: HITEC City 100kWh BESS', 'Manufacturer warranty expires 2027-01-15 (within 45 days). Complete RMA claim WC-2026-409.'],
+  ];
+  for (const al of alerts) {
+    await db.execute(
+      `INSERT INTO engineering_alerts (id, asset_id, alert_type, severity, title, message, resolved, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,0,$7)`,
+      [...al, now],
+    );
+  }
 }
 
 export function newId(prefix: string): string {
