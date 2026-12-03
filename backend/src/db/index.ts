@@ -137,6 +137,7 @@ export async function getDb(): Promise<DbAdapter> {
       await seedConfiguredSuperAdmin(adapter);
       await seedDefaultAgingRules(adapter);
       await seedDefaultSystemSettings(adapter);
+      await seedDemoSuperAdminUsersAndPortfolio(adapter);
 
       dbInstance = adapter;
       return adapter;
@@ -373,6 +374,241 @@ async function seedDefaultSystemSettings(db: DbAdapter): Promise<void> {
       [s.key, JSON.stringify(s.value), s.description, now],
     );
   }
+}
+
+async function seedDemoSuperAdminUsersAndPortfolio(db: DbAdapter): Promise<void> {
+  const now = new Date().toISOString();
+
+  // 1. Ensure demo Super Admin & engineering staff accounts exist
+  const staffAccounts = [
+    {
+      id: 'usr_demo_superadmin',
+      fullName: 'Virya Super Admin (Demo)',
+      email: 'superadmin@solariq.viryacleantech.com',
+      pass: 'AdminSolarIQ2026!',
+      role: 'super_admin',
+      company: 'Virya CleanTech HQ',
+      city: 'Bengaluru',
+    },
+    {
+      id: 'usr_demo_manager',
+      fullName: 'Ananya Rao (Eng. Manager)',
+      email: 'manager@solariq.viryacleantech.com',
+      pass: 'ManagerSolarIQ2026!',
+      role: 'engineering_manager',
+      company: 'Virya CleanTech Operations',
+      city: 'Pune',
+    },
+    {
+      id: 'usr_demo_engineer',
+      fullName: 'Vikram Nair (Field Engineer)',
+      email: 'engineer@solariq.viryacleantech.com',
+      pass: 'EngineerSolarIQ2026!',
+      role: 'engineer',
+      company: 'Virya CleanTech Field Ops',
+      city: 'Hyderabad',
+    },
+  ];
+
+  for (const acc of staffAccounts) {
+    const existing = await db.query<{ id: string }>('SELECT id FROM users WHERE email = $1 LIMIT 1', [acc.email]);
+    if (existing.length === 0) {
+      const hash = await bcrypt.hash(acc.pass, 10);
+      await db.execute(
+        `INSERT INTO users (id, full_name, email, phone, company, role, category, state_discom, city, password_hash, preferences_json, is_active, created_at, updated_at)
+         VALUES ($1,$2,$3,'+91 80 4123 9000',$4,$5,'commercial','karnataka-bescom',$6,$7,$8,1,$9,$10)`,
+        [
+          acc.id,
+          acc.fullName,
+          acc.email,
+          acc.company,
+          acc.role,
+          acc.city,
+          hash,
+          JSON.stringify({ areaUnit: 'sqm', currency: 'INR', defaultProjectionYears: 25 }),
+          now,
+          now,
+        ],
+      );
+    }
+  }
+
+  // 2. Populate baseline solar assets, aging, maintenance, inspections, warranties & alerts ONLY if empty
+  const existingAssets = await db.query<{ count: number | string }>('SELECT COUNT(*) as count FROM solar_assets');
+  if (Number(existingAssets[0]?.count || 0) > 0) return;
+
+  const assets = [
+    {
+      id: 'ast_demo_001',
+      code: 'SLQ-BLR-001',
+      name: 'Bengaluru Tech Park Rooftop Array',
+      type: 'solar_panel',
+      mfg: 'Tata Power Solar',
+      model: 'TP440M Mono-PERC',
+      serial: 'TPS-2019-88412',
+      kw: 50,
+      kwh: 0,
+      loc: 'Whitefield, Bengaluru',
+      state: 'karnataka-bescom',
+      inst: '2019-06-01',
+      comm: '2019-06-15',
+      wStart: '2019-06-15',
+      wExp: '2044-06-15',
+      status: 'active',
+      cond: 'good',
+      cost: 2150000,
+    },
+    {
+      id: 'ast_demo_002',
+      code: 'SLQ-PUN-002',
+      name: 'Pune Chakan Central String Inverter #1',
+      type: 'inverter',
+      mfg: 'Sungrow',
+      model: 'SG50CX-P2',
+      serial: 'SG-2016-19044',
+      kw: 50,
+      kwh: 0,
+      loc: 'Chakan MIDC, Pune',
+      state: 'maharashtra-msedcl',
+      inst: '2016-03-28',
+      comm: '2016-04-10',
+      wStart: '2016-04-10',
+      wExp: '2021-04-10',
+      status: 'maintenance',
+      cond: 'poor',
+      cost: 340000,
+    },
+    {
+      id: 'ast_demo_003',
+      code: 'SLQ-AHM-003',
+      name: 'Sanand Industrial TOPCon Shed Array',
+      type: 'solar_panel',
+      mfg: 'Waaree Energies',
+      model: 'WSMD-545 TOPCon',
+      serial: 'WRE-2023-44210',
+      kw: 120,
+      kwh: 0,
+      loc: 'Sanand GIDC, Ahmedabad',
+      state: 'gujarat-ugvcl',
+      inst: '2023-03-10',
+      comm: '2023-03-20',
+      wStart: '2023-03-20',
+      wExp: '2048-03-20',
+      status: 'active',
+      cond: 'excellent',
+      cost: 4920000,
+    },
+    {
+      id: 'ast_demo_004',
+      code: 'SLQ-HYD-004',
+      name: 'HITEC City Peak-Shaving BESS Bank',
+      type: 'battery',
+      mfg: 'Luminous / BYD LFP',
+      model: 'LFP-100KWH-HV',
+      serial: 'BYD-2020-77105',
+      kw: 25,
+      kwh: 100,
+      loc: 'Madhapur, Hyderabad',
+      state: 'telangana-tsspdcl',
+      inst: '2020-01-04',
+      comm: '2020-01-12',
+      wStart: '2020-01-12',
+      wExp: '2027-01-15',
+      status: 'active',
+      cond: 'fair',
+      cost: 1750000,
+    },
+    {
+      id: 'ast_demo_005',
+      code: 'SLQ-CHN-005',
+      name: 'Sriperumbudur HT Bi-Directional Net Meter',
+      type: 'meter',
+      mfg: 'ABB',
+      model: 'A44 3P4W',
+      serial: 'ABB-2014-05192',
+      kw: 75,
+      kwh: 0,
+      loc: 'Sriperumbudur, Chennai',
+      state: 'tamilnadu-tangedco',
+      inst: '2014-07-25',
+      comm: '2014-08-05',
+      wStart: '2014-08-05',
+      wExp: '2019-08-05',
+      status: 'active',
+      cond: 'poor',
+      cost: 68000,
+    },
+    {
+      id: 'ast_demo_006',
+      code: 'SLQ-DEL-006',
+      name: 'Okhla Phase-III Galvanized MMS Structure',
+      type: 'mounting_structure',
+      mfg: 'Pennar Industries',
+      model: 'HDG-15DEG-PEB',
+      serial: 'PNR-2021-60318',
+      kw: 100,
+      kwh: 0,
+      loc: 'Okhla Phase III, New Delhi',
+      state: 'delhi-brpl',
+      inst: '2021-10-20',
+      comm: '2021-11-01',
+      wStart: '2021-11-01',
+      wExp: '2036-11-01',
+      status: 'active',
+      cond: 'good',
+      cost: 620000,
+    },
+  ];
+
+  for (const a of assets) {
+    await db.execute(
+      `INSERT INTO solar_assets (
+         id, asset_code, owner_user_id, asset_name, equipment_type, manufacturer, model_number, serial_number,
+         rated_capacity_kw, energy_capacity_kwh, installation_location, state_key, installation_date,
+         commissioning_date, warranty_start_date, warranty_expiry_date, status, condition_status,
+         replacement_cost_inr, specs_json, notes, created_by, created_at, updated_at
+       ) VALUES ($1,$2,'usr_demo_solariq',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,'{}','Seeded enterprise baseline asset','system',$19,$20)`,
+      [
+        a.id, a.code, a.name, a.type, a.mfg, a.model, a.serial,
+        a.kw, a.kwh, a.loc, a.state, a.inst, a.comm, a.wStart, a.wExp,
+        a.status, a.cond, a.cost, now, now,
+      ],
+    );
+  }
+
+  await db.execute(
+    `INSERT INTO maintenance_records (id, asset_id, maintenance_type, title, description, scheduled_date, completed_date, technician_name, cost_inr, status, created_by, created_at, updated_at)
+     VALUES
+     ('mnt_demo_001','ast_demo_002','corrective','IGBT Thermal Derating & Cooling Fan Overhaul','Replace degraded DC bus fan bank and inspect SPD module','2026-11-20',NULL,'Vikram Nair',18500,'overdue','system',$1,$2),
+     ('mnt_demo_002','ast_demo_001','preventive','Semi-Annual Array Cleaning & IV Curve Check','Module wash and thermal hotspot scan','2026-10-15','2026-10-16','Vikram Nair',9200,'completed','system',$1,$2),
+     ('mnt_demo_003','ast_demo_004','preventive','BESS Cell Balancing & BMS Firmware Audit','Quarterly SoH calibration and thermal check','2026-12-20',NULL,'Ananya Rao',14000,'scheduled','system',$1,$2)`,
+    [now, now],
+  );
+
+  await db.execute(
+    `INSERT INTO inspection_records (id, asset_id, inspection_type, inspector_name, scheduled_date, inspection_date, overall_rating, findings, recommendations, status, created_by, created_at, updated_at)
+     VALUES
+     ('insp_demo_001','ast_demo_002','thermal','Vikram Nair','2026-11-18','2026-11-18','major_defects','Inverter heatsink reaching 78C under 85% load; warranty expired','Schedule inverter replacement or full fan/capacitor overhaul','completed','system',$1,$2),
+     ('insp_demo_002','ast_demo_005','commissioning_audit','Ananya Rao','2026-12-12',NULL,'good','Scheduled 12-year accuracy calibration check','Verify CT burden and net metering pulse log','pending','system',$1,$2),
+     ('insp_demo_003','ast_demo_003','routine','Vikram Nair','2026-10-28','2026-10-28','excellent','Zero micro-cracks or PID signatures; PR 82.4%','Continue semi-annual preventive cleaning','completed','system',$1,$2)`,
+    [now, now],
+  );
+
+  await db.execute(
+    `INSERT INTO warranty_claims (id, asset_id, claim_number, claim_status, issue_summary, submitted_date, resolution_notes, claim_amount_inr, created_by, created_at, updated_at)
+     VALUES
+     ('wcl_demo_001','ast_demo_004','WC-2026-409','submitted','Module #3 cell voltage imbalance > 65mV under discharge','2026-11-14','OEM RMA ticket opened prior to 2027-01-15 warranty expiry',95000,'system',$1,$2)`,
+    [now, now],
+  );
+
+  await db.execute(
+    `INSERT INTO engineering_alerts (id, asset_id, alert_type, severity, title, message, resolved, created_at)
+     VALUES
+     ('alt_demo_001','ast_demo_002','end_of_life','critical','Inverter End-of-Life & Expired Warranty: Pune Chakan SG50CX','Asset exceeded 10-year expected lifespan (10.6 yrs) with major thermal defects and expired warranty.','0',$1),
+     ('alt_demo_002','ast_demo_005','end_of_life','critical','Net Meter Replacement Due: Sriperumbudur ABB A44','Meter age (12.3 yrs) exceeds 10-year lifecycle threshold. Schedule replacement.','0',$1),
+     ('alt_demo_003','ast_demo_004','warranty_expiring','warning','Warranty Expiring Soon: HITEC City 100kWh BESS','Manufacturer warranty expires 2027-01-15 (within 45 days). Complete RMA claim WC-2026-409.','0',$1)`,
+    [now],
+  );
 }
 
 export function newId(prefix: string): string {

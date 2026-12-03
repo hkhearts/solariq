@@ -419,7 +419,7 @@ adminRouter.get('/auth/me', async (req, res, next) => {
 adminRouter.get('/overview', requireRole(...ALL_VIEW_ROLES), async (_req, res, next) => {
   try {
     const db = await getDb();
-    const [assetRows, maintRows, inspRows, docRows, projectRows, alertRows, auditRows] = await Promise.all([
+    const [assetRows, maintRows, inspRows, docRows, projectRows, alertRows, auditRows, userRows] = await Promise.all([
       db.query<any>('SELECT * FROM solar_assets'),
       db.query<any>('SELECT * FROM maintenance_records ORDER BY scheduled_date DESC'),
       db.query<any>('SELECT * FROM inspection_records ORDER BY scheduled_date DESC'),
@@ -427,6 +427,7 @@ adminRouter.get('/overview', requireRole(...ALL_VIEW_ROLES), async (_req, res, n
       db.query<any>('SELECT id, module_type, title, system_capacity_kw, annual_generation_kwh, state_key, status, created_at FROM projects'),
       db.query<any>('SELECT * FROM engineering_alerts WHERE resolved = 0 ORDER BY created_at DESC LIMIT 25'),
       db.query<any>('SELECT * FROM admin_audit_logs ORDER BY created_at DESC LIMIT 20'),
+      db.query<any>('SELECT id, full_name, email, role, category, company, state_discom, city, is_active, last_login_at, created_at FROM users ORDER BY created_at DESC'),
     ]);
 
     const enrichedAssets = await enrichAssets(assetRows);
@@ -482,6 +483,15 @@ adminRouter.get('/overview', requireRole(...ALL_VIEW_ROLES), async (_req, res, n
       maintTrendMap.set(ym, prev);
     }
 
+    const totalUsers = userRows.length;
+    const activeUsers = userRows.filter((u) => u.is_active !== 0).length;
+    const adminStaffCount = userRows.filter((u) => ADMIN_PORTAL_ROLES.includes(u.role)).length;
+    const standardUsersCount = userRows.filter((u) => u.role === 'user').length;
+    const byRoleMap = new Map<string, number>();
+    for (const u of userRows) {
+      byRoleMap.set(u.role, (byRoleMap.get(u.role) || 0) + 1);
+    }
+
     res.json({
       kpis: {
         totalAssets,
@@ -500,12 +510,17 @@ adminRouter.get('/overview', requireRole(...ALL_VIEW_ROLES), async (_req, res, n
         ),
         unverifiedOcrDocsCount: docRows.filter((d) => !d.user_verified).length,
         activeAlertsCount: alertRows.length,
+        totalUsers,
+        activeUsers,
+        adminStaffCount,
+        standardUsersCount,
       },
       distributions: {
         byEquipmentType: Array.from(byTypeMap.values()),
         byCondition: Array.from(byConditionMap.entries()).map(([condition, count]) => ({ condition, count })),
         byWarrantyStatus: Array.from(byWarrantyMap.entries()).map(([status, count]) => ({ status, count })),
         byAgeCategory: Array.from(byAgeCatMap.entries()).map(([category, count]) => ({ category, count })),
+        byUserRole: Array.from(byRoleMap.entries()).map(([role, count]) => ({ role, count })),
       },
       trends: {
         installationsByMonth: Array.from(installTrendMap.values()).sort((a, b) => a.month.localeCompare(b.month)),
@@ -513,6 +528,17 @@ adminRouter.get('/overview', requireRole(...ALL_VIEW_ROLES), async (_req, res, n
       },
       criticalAlerts: alertRows,
       recentActivities: auditRows,
+      recentUsers: userRows.slice(0, 10).map((u) => ({
+        id: u.id,
+        fullName: u.full_name,
+        email: u.email,
+        role: u.role,
+        category: u.category,
+        company: u.company,
+        isActive: u.is_active !== 0,
+        lastLoginAt: u.last_login_at,
+        createdAt: u.created_at,
+      })),
     });
   } catch (err) {
     next(err);
