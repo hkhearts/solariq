@@ -10,7 +10,6 @@ import {
   Plus,
   Save,
   Trash2,
-  UploadCloud,
 } from 'lucide-react';
 import {
   DISCOM_TARIFFS,
@@ -26,6 +25,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { apiRequest, formatInr, formatNumber } from '@/lib/api';
 import { ProjectionCharts } from '@/components/ProjectionCharts';
+import { DocumentUploadPanel, type UploadOcrResponse } from '@/components/DocumentUploadPanel';
 
 const STEPS = [
   'Commercial Profile',
@@ -52,11 +52,7 @@ export default function CommercialWizardPage() {
   const [error, setError] = useState<string | null>(null);
 
   // BOQ Upload / OCR state
-  const [uploadingBoq, setUploadingBoq] = useState(false);
-  const [boqFileName, setBoqFileName] = useState<string | null>(null);
   const [boqDocId, setBoqDocId] = useState<string | null>(null);
-  const [boqNote, setBoqNote] = useState<string | null>(null);
-  const [boqRawPreview, setBoqRawPreview] = useState<string>('');
   const [boqConfirmed, setBoqConfirmed] = useState(true);
 
   const [form, setForm] = useState<CommercialAnalysisInput>({
@@ -157,51 +153,25 @@ export default function CommercialWizardPage() {
     }));
   };
 
-  const handleBoqUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingBoq(true);
-    setBoqFileName(file.name);
+  const handleBoqExtracted = (resp: UploadOcrResponse<{
+    items: BoqExtractedEquipment[];
+    detectedMonthlyKwh?: number;
+    detectedPeakDemandKva?: number;
+    detectedBatteryKwh?: number;
+    detectedBatteryKw?: number;
+  }>) => {
+    setBoqDocId(resp.documentId);
     setBoqConfirmed(false);
-    setBoqNote(null);
 
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      if (projectId) fd.append('projectId', projectId);
-      const resp = await apiRequest<{
-        documentId: string;
-        extracted: {
-          items: BoqExtractedEquipment[];
-          detectedMonthlyKwh?: number;
-          detectedPeakDemandKva?: number;
-          detectedBatteryKwh?: number;
-          detectedBatteryKw?: number;
-          extractionMethod: string;
-          confidenceNote: string;
-          rawTextPreview: string;
-        };
-      }>('/uploads/boq', { method: 'POST', body: fd });
-
-      setBoqDocId(resp.documentId);
-      setBoqNote(`[${resp.extracted.extractionMethod}] ${resp.extracted.confidenceNote}`);
-      setBoqRawPreview(resp.extracted.rawTextPreview || '');
-
-      setForm((prev) => ({
-        ...prev,
-        boqItems: resp.extracted.items.length > 0 ? resp.extracted.items : prev.boqItems,
-        monthlyConsumptionKwh: resp.extracted.detectedMonthlyKwh || prev.monthlyConsumptionKwh,
-        peakDemandKva: resp.extracted.detectedPeakDemandKva || prev.peakDemandKva,
-        includeBatteryStorage: Boolean(resp.extracted.detectedBatteryKwh && resp.extracted.detectedBatteryKwh > 0) || prev.includeBatteryStorage,
-        batteryEnergyKwh: resp.extracted.detectedBatteryKwh || prev.batteryEnergyKwh,
-        batteryPowerKw: resp.extracted.detectedBatteryKw || prev.batteryPowerKw,
-      }));
-    } catch (err) {
-      setBoqNote(`BOQ extraction failed: ${(err as Error).message}`);
-      setBoqConfirmed(true);
-    } finally {
-      setUploadingBoq(false);
-    }
+    setForm((prev) => ({
+      ...prev,
+      boqItems: resp.extracted.items.length > 0 ? resp.extracted.items : prev.boqItems,
+      monthlyConsumptionKwh: resp.extracted.detectedMonthlyKwh || prev.monthlyConsumptionKwh,
+      peakDemandKva: resp.extracted.detectedPeakDemandKva || prev.peakDemandKva,
+      includeBatteryStorage: Boolean(resp.extracted.detectedBatteryKwh && resp.extracted.detectedBatteryKwh > 0) || prev.includeBatteryStorage,
+      batteryEnergyKwh: resp.extracted.detectedBatteryKwh || prev.batteryEnergyKwh,
+      batteryPowerKw: resp.extracted.detectedBatteryKw || prev.batteryPowerKw,
+    }));
   };
 
   const confirmBoq = async () => {
@@ -467,44 +437,23 @@ export default function CommercialWizardPage() {
             </p>
           </div>
 
-          <div className="rounded-xl border border-dashed border-sky-500/40 bg-sky-500/5 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <UploadCloud className="h-6 w-6 text-sky-400 shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-semibold text-white">
-                  {boqFileName ? `Uploaded: ${boqFileName}` : 'Upload Commercial BOQ or Energy Audit Document'}
-                </p>
-                <p className="text-xs text-ink-muted">Supports XLSX, CSV, PDF, PNG, JPG. Extracted items remain editable before calculations.</p>
-              </div>
-            </div>
-            <label className="btn-secondary text-xs cursor-pointer shrink-0">
-              {uploadingBoq ? 'Parsing BOQ...' : 'Upload BOQ File'}
-              <input type="file" accept=".xlsx,.xls,.csv,.pdf,.png,.jpg,.jpeg,.webp,.txt" onChange={handleBoqUpload} className="hidden" />
-            </label>
-          </div>
-
-          {boqNote && (
-            <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-4 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-white">{boqNote}</p>
-                {boqConfirmed ? (
-                  <span className="badge-emerald"><CheckCircle2 className="h-3 w-3" /> Confirmed</span>
-                ) : (
-                  <button type="button" onClick={confirmBoq} className="btn-primary text-xs py-1.5">
-                    Confirm Extracted BOQ
-                  </button>
-                )}
-              </div>
-              {boqRawPreview && (
-                <details className="text-xs">
-                  <summary className="cursor-pointer text-sky-400">View raw parsed snippet</summary>
-                  <pre className="mt-2 max-h-32 overflow-y-auto rounded bg-ink p-2 text-[11px] font-mono text-ink-muted whitespace-pre-wrap">
-                    {boqRawPreview}
-                  </pre>
-                </details>
-              )}
-            </div>
-          )}
+          <DocumentUploadPanel
+            title="Upload Commercial BOQ or Energy Audit Document"
+            subtitle="Supports XLSX, CSV, PDF, PNG, JPG, WEBP. Shows preview before upload and allows manual editing of extracted equipment."
+            endpoint="/uploads/boq"
+            accept=".xlsx,.xls,.csv,.pdf,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.txt"
+            allowedExtensions={['.xlsx', '.xls', '.csv', '.pdf', '.png', '.jpg', '.jpeg', '.webp', '.bmp', '.tif', '.tiff', '.txt']}
+            projectId={projectId}
+            accent="sky"
+            confirmed={boqConfirmed}
+            confirmLabel="Confirm Extracted BOQ"
+            onConfirm={confirmBoq}
+            onExtracted={handleBoqExtracted}
+            onResetUpload={() => {
+              setBoqDocId(null);
+              setBoqConfirmed(true);
+            }}
+          />
 
           {/* Missing/Mandatory Energy Baseline Parameters */}
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 rounded-xl border border-line bg-ink-mist p-4">

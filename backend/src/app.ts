@@ -14,6 +14,7 @@ import { reportsRouter } from './routes/reports.js';
 import { geoRouter } from './routes/geo.js';
 import { schemesRouter } from './routes/schemes.js';
 import { integrationsRouter } from './routes/integrations.js';
+import { adminRouter } from './routes/admin.js';
 
 export function createApp() {
   const app = express();
@@ -31,14 +32,18 @@ export function createApp() {
         if (!origin) return cb(null, true);
         if (
           origin === config.frontendUrl ||
+          origin === config.adminFrontendUrl ||
           origin.startsWith('http://localhost:') ||
-          origin.startsWith('http://127.0.0.1:')
+          origin.startsWith('http://127.0.0.1:') ||
+          origin.endsWith('.vercel.app')
         ) {
           return cb(null, true);
         }
-        return cb(null, true); // In production same-origin / Vercel preview URLs
+        return cb(new Error(`Origin ${origin} not allowed by SolarIQ CORS policy`));
       },
       credentials: true,
+      allowedHeaders: ['Content-Type', 'Authorization'],
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     }),
   );
 
@@ -75,6 +80,7 @@ export function createApp() {
   app.use('/api/geo', geoRouter);
   app.use('/api/schemes', schemesRouter);
   app.use('/api/integrations', integrationsRouter);
+  app.use('/api/admin', adminRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'API route not found' });

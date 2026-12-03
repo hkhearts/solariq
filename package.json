@@ -16,9 +16,10 @@
     "build:frontend": "npm --prefix frontend run build",
     "build": "npm run build:backend && npm run build:frontend",
     "start": "node backend/dist/backend/src/server.js",
-    "test": "tsx --test tests/solarEngine.test.ts tests/api.test.ts",
+    "test": "tsx --test tests/solarEngine.test.ts tests/api.test.ts tests/superAdmin.test.ts",
     "test:engine": "tsx --test tests/solarEngine.test.ts",
     "test:api": "tsx --test tests/api.test.ts",
+    "test:admin": "tsx --test tests/superAdmin.test.ts",
     "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck"
   },
   "dependencies": {

@@ -16,12 +16,18 @@ export const config = {
   nodeEnv: process.env.NODE_ENV || 'development',
   isProd: process.env.NODE_ENV === 'production' || isVercel,
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
+  adminFrontendUrl: process.env.ADMIN_FRONTEND_URL || 'http://localhost:5174',
   sessionSecret:
     process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 32
       ? process.env.SESSION_SECRET
       : 'solariq-local-dev-secret-key-please-override-in-production-32bytes',
   sessionCookieName: 'solariq_session',
+  adminSessionCookieName: 'solariq_admin_session',
   sessionTtlSeconds: 7 * 24 * 60 * 60, // 7 days
+  adminSessionTtlSeconds: 12 * 60 * 60, // 12 hours for privileged sessions
+  superAdminEmail: process.env.SUPER_ADMIN_EMAIL || '',
+  superAdminPassword: process.env.SUPER_ADMIN_PASSWORD || '',
+  superAdminName: process.env.SUPER_ADMIN_NAME || 'Virya Super Administrator',
   databaseUrl: process.env.DATABASE_URL || '',
   sqlitePath: process.env.SQLITE_PATH
     ? path.resolve(rootDir, process.env.SQLITE_PATH)

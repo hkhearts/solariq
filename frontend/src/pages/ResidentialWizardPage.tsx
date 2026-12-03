@@ -10,7 +10,6 @@ import {
   Save,
   ShieldCheck,
   Sparkles,
-  UploadCloud,
 } from 'lucide-react';
 import {
   DISCOM_TARIFFS,
@@ -24,6 +23,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { apiRequest, formatInr, formatNumber } from '@/lib/api';
 import { ProjectionCharts } from '@/components/ProjectionCharts';
+import { DocumentUploadPanel, type UploadOcrResponse } from '@/components/DocumentUploadPanel';
 
 const STEPS = [
   'Customer Info',
@@ -49,12 +49,7 @@ export default function ResidentialWizardPage() {
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Bill Upload / OCR State
-  const [uploadingBill, setUploadingBill] = useState(false);
-  const [billFileName, setBillFileName] = useState<string | null>(null);
   const [ocrDocumentId, setOcrDocumentId] = useState<string | null>(null);
-  const [ocrNote, setOcrNote] = useState<string | null>(null);
-  const [ocrMethod, setOcrMethod] = useState<string | null>(null);
-  const [ocrRawPreview, setOcrRawPreview] = useState<string>('');
   const [ocrConfirmed, setOcrConfirmed] = useState(true); // true until a file is uploaded, then requires confirmation
 
   const [form, setForm] = useState<ResidentialAnalysisInput>({
@@ -138,64 +133,32 @@ export default function ResidentialWizardPage() {
     }));
   };
 
-  const handleBillUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingBill(true);
-    setOcrNote(null);
-    setBillFileName(file.name);
+  const handleBillExtracted = (resp: UploadOcrResponse<{
+    consumerName?: string;
+    electricityProvider?: string;
+    discomKeySuggestion?: string;
+    consumerCategory?: string;
+    billingPeriod?: string;
+    unitsConsumedKwh?: number;
+    totalBillAmountInr?: number;
+    tariffPerKwh?: number;
+    sanctionedLoadKw?: number;
+  }>) => {
+    const ext = resp.extracted;
+    setOcrDocumentId(resp.documentId);
     setOcrConfirmed(false);
 
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      if (projectId) fd.append('projectId', projectId);
-
-      const resp = await apiRequest<{
-        documentId: string;
-        fileName: string;
-        extracted: {
-          consumerName?: string;
-          electricityProvider?: string;
-          discomKeySuggestion?: string;
-          consumerCategory?: string;
-          billingPeriod?: string;
-          unitsConsumedKwh?: number;
-          totalBillAmountInr?: number;
-          tariffPerKwh?: number;
-          sanctionedLoadKw?: number;
-          extractionMethod: string;
-          confidenceNote: string;
-          rawTextPreview: string;
-        };
-      }>('/uploads/bill', {
-        method: 'POST',
-        body: fd,
-      });
-
-      const ext = resp.extracted;
-      setOcrDocumentId(resp.documentId);
-      setOcrMethod(ext.extractionMethod);
-      setOcrNote(ext.confidenceNote);
-      setOcrRawPreview(ext.rawTextPreview || '');
-
-      setForm((prev) => ({
-        ...prev,
-        customerName: ext.consumerName || prev.customerName,
-        electricityProvider: ext.electricityProvider || prev.electricityProvider,
-        discomKey: ext.discomKeySuggestion || prev.discomKey,
-        consumerCategory: ext.consumerCategory || prev.consumerCategory,
-        monthlyUnitsKwh: ext.unitsConsumedKwh || prev.monthlyUnitsKwh,
-        monthlyBillInr: ext.totalBillAmountInr || prev.monthlyBillInr,
-        tariffPerKwh: ext.tariffPerKwh || prev.tariffPerKwh,
-        sanctionedLoadKw: ext.sanctionedLoadKw || prev.sanctionedLoadKw,
-      }));
-    } catch (err) {
-      setOcrNote(`Upload failed: ${(err as Error).message}`);
-      setOcrConfirmed(true);
-    } finally {
-      setUploadingBill(false);
-    }
+    setForm((prev) => ({
+      ...prev,
+      customerName: ext.consumerName || prev.customerName,
+      electricityProvider: ext.electricityProvider || prev.electricityProvider,
+      discomKey: ext.discomKeySuggestion || prev.discomKey,
+      consumerCategory: ext.consumerCategory || prev.consumerCategory,
+      monthlyUnitsKwh: ext.unitsConsumedKwh || prev.monthlyUnitsKwh,
+      monthlyBillInr: ext.totalBillAmountInr || prev.monthlyBillInr,
+      tariffPerKwh: ext.tariffPerKwh || prev.tariffPerKwh,
+      sanctionedLoadKw: ext.sanctionedLoadKw || prev.sanctionedLoadKw,
+    }));
   };
 
   const handleConfirmOcr = async () => {
@@ -561,58 +524,23 @@ export default function ResidentialWizardPage() {
             </p>
           </div>
 
-          <div className="rounded-xl border border-dashed border-emerald-500/40 bg-emerald-500/5 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <UploadCloud className="h-6 w-6 text-emerald-400 shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-semibold text-white">
-                  {billFileName ? `Uploaded: ${billFileName}` : 'Upload Electricity Bill (Image or PDF)'}
-                </p>
-                <p className="text-xs text-ink-muted">
-                  Runs Tesseract OCR / PDF text parser on the backend. Extracted values are never treated as verified until confirmed.
-                </p>
-              </div>
-            </div>
-            <label className="btn-secondary text-xs cursor-pointer shrink-0">
-              {uploadingBill ? 'Extracting...' : 'Choose Bill File'}
-              <input
-                type="file"
-                accept=".png,.jpg,.jpeg,.webp,.pdf,.txt"
-                onChange={handleBillUpload}
-                className="hidden"
-              />
-            </label>
-          </div>
-
-          {ocrNote && (
-            <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="badge-sky">Extraction Method: {ocrMethod}</span>
-                {ocrConfirmed ? (
-                  <span className="badge-emerald">
-                    <CheckCircle2 className="h-3 w-3" /> User Confirmed
-                  </span>
-                ) : (
-                  <span className="badge-amber">Unverified — Review &amp; Confirm Below</span>
-                )}
-              </div>
-              <p className="text-xs text-ink-text">{ocrNote}</p>
-              {ocrRawPreview && (
-                <details className="text-xs">
-                  <summary className="cursor-pointer text-sky-400 font-semibold">View raw extracted text snippet</summary>
-                  <pre className="mt-2 max-h-32 overflow-y-auto rounded bg-ink p-2.5 font-mono text-[11px] text-ink-muted whitespace-pre-wrap">
-                    {ocrRawPreview}
-                  </pre>
-                </details>
-              )}
-              {!ocrConfirmed && (
-                <button type="button" onClick={handleConfirmOcr} className="btn-primary text-xs py-2">
-                  <CheckCircle2 className="h-4 w-4" />
-                  Confirm &amp; Verify Extracted Values
-                </button>
-              )}
-            </div>
-          )}
+          <DocumentUploadPanel
+            title="Upload Electricity Bill (Image, PDF, or Text)"
+            subtitle="Preview image before submission, preprocess & run OCR on the backend, then verify extracted fields."
+            endpoint="/uploads/bill"
+            accept=".png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,.pdf,.txt"
+            allowedExtensions={['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.tif', '.tiff', '.pdf', '.txt']}
+            projectId={projectId}
+            accent="emerald"
+            confirmed={ocrConfirmed}
+            confirmLabel="Confirm & Verify Extracted Values"
+            onConfirm={handleConfirmOcr}
+            onExtracted={handleBillExtracted}
+            onResetUpload={() => {
+              setOcrDocumentId(null);
+              setOcrConfirmed(true);
+            }}
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
