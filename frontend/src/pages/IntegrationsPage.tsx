@@ -164,8 +164,8 @@ export default function IntegrationsPage() {
     <div className="space-y-6">
       <div className="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-extrabold text-white flex items-center gap-2">
-            <PlugZap className="h-5 w-5 text-emerald-400" />
+          <h1 className="text-xl font-extrabold text-ink-text flex items-center gap-2">
+            <PlugZap className="h-5 w-5 text-signal-600 dark:text-emerald-400" />
             External Integrations (Google Sheets, Airtable &amp; Jira)
           </h1>
           <p className="text-xs text-ink-muted">
@@ -194,8 +194,8 @@ export default function IntegrationsPage() {
         <div
           className={`rounded-xl border p-3.5 text-xs flex items-center gap-2 ${
             banner.ok
-              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-              : 'border-rose-500/40 bg-rose-500/10 text-rose-300'
+              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+              : 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
           }`}
         >
           {banner.ok ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <XCircle className="h-4 w-4 shrink-0" />}
@@ -210,7 +210,7 @@ export default function IntegrationsPage() {
           return (
             <div className="card p-5 space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold text-white">Google Sheets</h2>
+                <h2 className="text-base font-bold text-ink-text">Google Sheets</h2>
                 {item && renderStatusBadge(item.status)}
               </div>
               <p className="text-xs text-ink-muted">
@@ -238,7 +238,7 @@ export default function IntegrationsPage() {
                   </div>
                 </div>
               </div>
-              {item?.lastError && <p className="text-[11px] text-rose-300">Error: {item.lastError}</p>}
+              {item?.lastError && <p className="text-[11px] text-rose-600 dark:text-rose-300">Error: {item.lastError}</p>}
               <div className="flex flex-wrap gap-2 pt-2 border-t border-line">
                 <button type="button" disabled={busyProvider === 'google_sheets'} onClick={() => saveProvider('google_sheets', sheetsForm)} className="btn-outline text-xs py-1.5 px-3">Save</button>
                 <button type="button" disabled={busyProvider === 'google_sheets'} onClick={() => testProvider('google_sheets')} className="btn-secondary text-xs py-1.5 px-3">
@@ -258,7 +258,7 @@ export default function IntegrationsPage() {
           return (
             <div className="card p-5 space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold text-white">Airtable</h2>
+                <h2 className="text-base font-bold text-ink-text">Airtable</h2>
                 {item && renderStatusBadge(item.status)}
               </div>
               <p className="text-xs text-ink-muted">
@@ -280,7 +280,7 @@ export default function IntegrationsPage() {
                   <input className="field text-xs" value={airtableForm.tableName} onChange={(e) => setAirtableForm({ ...airtableForm, tableName: e.target.value })} />
                 </div>
               </div>
-              {item?.lastError && <p className="text-[11px] text-rose-300">Error: {item.lastError}</p>}
+              {item?.lastError && <p className="text-[11px] text-rose-600 dark:text-rose-300">Error: {item.lastError}</p>}
               <div className="flex flex-wrap gap-2 pt-2 border-t border-line">
                 <button type="button" disabled={busyProvider === 'airtable'} onClick={() => saveProvider('airtable', airtableForm)} className="btn-outline text-xs py-1.5 px-3">Save</button>
                 <button type="button" disabled={busyProvider === 'airtable'} onClick={() => testProvider('airtable')} className="btn-secondary text-xs py-1.5 px-3">
@@ -300,7 +300,7 @@ export default function IntegrationsPage() {
           return (
             <div className="card p-5 space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold text-white">Jira Cloud (Optional)</h2>
+                <h2 className="text-base font-bold text-ink-text">Jira Cloud (Optional)</h2>
                 {item && renderStatusBadge(item.status)}
               </div>
               <p className="text-xs text-ink-muted">
@@ -328,7 +328,7 @@ export default function IntegrationsPage() {
                   <input type="password" className="field text-xs" value={jiraForm.apiToken} onChange={(e) => setJiraForm({ ...jiraForm, apiToken: e.target.value })} placeholder="Paste Atlassian API token" />
                 </div>
               </div>
-              {item?.lastError && <p className="text-[11px] text-rose-300">Error: {item.lastError}</p>}
+              {item?.lastError && <p className="text-[11px] text-rose-600 dark:text-rose-300">Error: {item.lastError}</p>}
               <div className="flex flex-wrap gap-2 pt-2 border-t border-line">
                 <button type="button" disabled={busyProvider === 'jira'} onClick={() => saveProvider('jira', jiraForm)} className="btn-outline text-xs py-1.5 px-3">Save</button>
                 <button type="button" disabled={busyProvider === 'jira'} onClick={() => testProvider('jira')} className="btn-secondary text-xs py-1.5 px-3">
@@ -345,7 +345,7 @@ export default function IntegrationsPage() {
 
       {/* Sync Logs */}
       <div className="card p-5 space-y-3">
-        <h3 className="text-sm font-bold text-white">Synchronization History</h3>
+        <h3 className="text-sm font-bold text-ink-text">Synchronization History</h3>
         {logs.length === 0 ? (
           <p className="text-xs text-ink-faint">No synchronization events recorded yet.</p>
         ) : (
@@ -365,7 +365,7 @@ export default function IntegrationsPage() {
                     <td className="py-2 pr-3 font-mono text-[11px] text-ink-muted">
                       {new Date(l.created_at).toLocaleString('en-IN')}
                     </td>
-                    <td className="py-2 pr-3 font-semibold text-white">{l.provider}</td>
+                    <td className="py-2 pr-3 font-semibold text-ink-text">{l.provider}</td>
                     <td className="py-2 pr-3">
                       <span className={l.status === 'success' ? 'badge-emerald' : 'badge-amber'}>{l.status}</span>
                     </td>

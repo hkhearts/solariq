@@ -2,69 +2,102 @@
 @tailwind components;
 @tailwind utilities;
 
+:root,
+[data-theme='light'] {
+  --bg-app: 248 250 252;          /* #F8FAFC */
+  --bg-surface: 255 255 255;      /* #FFFFFF */
+  --bg-mist: 241 245 249;         /* #F1F5F9 */
+  --text-main: 23 32 51;          /* #172033 */
+  --text-muted: 100 116 139;      /* #64748B */
+  --text-faint: 148 163 184;      /* #94A3B8 */
+  --border-line: 226 232 240;     /* #E2E8F0 */
+  --accent-primary: 37 99 235;    /* #2563EB Solar Blue */
+  --accent-secondary: 5 150 105;  /* #059669 Clean Emerald */
+  --shadow-soft: 0 1px 3px 0 rgba(15, 23, 42, 0.06), 0 1px 2px -1px rgba(15, 23, 42, 0.04);
+  --shadow-lift: 0 6px 20px -4px rgba(15, 23, 42, 0.08);
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --bg-app: 11 17 32;             /* #0B1120 */
+  --bg-surface: 17 24 39;         /* #111827 */
+  --bg-mist: 30 41 59;            /* #1E293B */
+  --text-main: 248 250 252;       /* #F8FAFC */
+  --text-muted: 148 163 184;      /* #94A3B8 */
+  --text-faint: 100 116 139;      /* #64748B */
+  --border-line: 38 51 73;        /* #263349 */
+  --accent-primary: 59 130 246;   /* #3B82F6 */
+  --accent-secondary: 16 185 129; /* #10B981 */
+  --shadow-soft: 0 4px 16px -4px rgba(0, 0, 0, 0.4);
+  --shadow-lift: 0 10px 28px -6px rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+
 @layer base {
   html {
-    color-scheme: dark;
     scroll-behavior: smooth;
   }
 
   body {
-    @apply bg-ink font-body text-ink-text antialiased;
+    @apply bg-ink font-body text-ink-text antialiased transition-colors duration-200;
     overflow-x: hidden;
+  }
+
+  [data-theme='dark'] body {
     background-image:
-      linear-gradient(rgba(118, 170, 147, 0.025) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(118, 170, 147, 0.025) 1px, transparent 1px);
+      linear-gradient(rgba(59, 130, 246, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59, 130, 246, 0.03) 1px, transparent 1px);
     background-size: 52px 52px;
   }
 
   h1, h2, h3, h4 {
-    @apply font-heading font-bold text-white tracking-tight;
+    @apply font-heading font-bold text-ink-text tracking-tight;
   }
 
   ::selection {
-    @apply bg-emerald-400/30 text-white;
+    @apply bg-signal-600/20 text-ink-text;
   }
 
   :focus-visible {
-    @apply outline-none ring-2 ring-emerald-400 ring-offset-2 ring-offset-ink;
+    @apply outline-none ring-2 ring-signal-600 ring-offset-2 ring-offset-ink;
   }
 }
 
 @layer components {
   .card {
-    @apply rounded-xl border border-line bg-ink-surface shadow-soft;
+    @apply rounded-xl border border-line bg-ink-surface shadow-soft transition-colors duration-200;
   }
 
   .card-muted {
-    @apply rounded-xl border border-line bg-ink-mist;
+    @apply rounded-xl border border-line bg-ink-mist transition-colors duration-200;
   }
 
   .btn {
-    @apply inline-flex select-none items-center justify-center gap-2 rounded-lg font-heading text-sm font-semibold transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-lg font-heading text-sm font-semibold transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-primary {
-    @apply btn bg-emerald-400 px-4 py-2.5 text-[#07110f] hover:bg-emerald-300;
+    @apply btn bg-signal-600 px-4 py-2.5 text-white hover:bg-signal-700 dark:bg-signal-500 dark:hover:bg-signal-600;
   }
 
   .btn-secondary {
-    @apply btn border border-emerald-500/35 bg-emerald-500/15 px-4 py-2.5 text-emerald-300 hover:bg-emerald-500/25;
+    @apply btn border border-emerald-600/30 bg-emerald-500/10 px-4 py-2.5 text-emerald-700 hover:bg-emerald-500/20 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25;
   }
 
   .btn-outline {
-    @apply btn border border-line bg-white/[0.03] px-4 py-2.5 text-ink-text hover:border-emerald-400/40 hover:bg-white/[0.07];
+    @apply btn border border-line bg-ink-surface px-4 py-2.5 text-ink-text hover:border-signal-600/40 hover:bg-ink-mist;
   }
 
   .btn-ghost {
-    @apply btn px-3 py-2 text-ink-muted hover:bg-white/5 hover:text-white;
+    @apply btn px-3 py-2 text-ink-muted hover:bg-ink-mist hover:text-ink-text;
   }
 
   .btn-danger {
-    @apply btn border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-rose-300 hover:bg-rose-500/20;
+    @apply btn border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-rose-700 hover:bg-rose-500/20 dark:text-rose-300;
   }
 
   .field {
-    @apply w-full rounded-lg border border-line bg-[#081310] px-3.5 py-2.5 text-sm text-white placeholder:text-ink-faint focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/20 disabled:opacity-60;
+    @apply w-full rounded-lg border border-line bg-ink-surface px-3.5 py-2.5 text-sm text-ink-text placeholder:text-ink-faint focus:border-signal-600 focus:outline-none focus:ring-2 focus:ring-signal-600/20 disabled:opacity-60 transition-colors duration-150;
   }
 
   .label {
@@ -72,29 +105,27 @@
   }
 
   .badge-emerald {
-    @apply inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300;
+    @apply inline-flex items-center gap-1 rounded-md border border-emerald-600/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-500/30 dark:text-emerald-300;
   }
 
   .badge-sky {
-    @apply inline-flex items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[11px] font-semibold text-sky-400;
+    @apply inline-flex items-center gap-1 rounded-md border border-signal-600/25 bg-signal-600/10 px-2 py-0.5 text-[11px] font-semibold text-signal-700 dark:border-signal-400/30 dark:text-signal-300;
   }
 
   .badge-amber {
-    @apply inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300;
+    @apply inline-flex items-center gap-1 rounded-md border border-amber-600/25 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:border-amber-500/30 dark:text-amber-300;
   }
 
   .badge-muted {
-    @apply inline-flex items-center gap-1 rounded-md border border-line bg-white/5 px-2 py-0.5 text-[11px] font-medium text-ink-muted;
+    @apply inline-flex items-center gap-1 rounded-md border border-line bg-ink-mist px-2 py-0.5 text-[11px] font-medium text-ink-muted;
   }
 }
 
-/* Leaflet overrides for clean dark-theme integration */
 .leaflet-container {
-  background: #0b1713;
+  background: rgb(var(--bg-mist));
   font-family: Inter, system-ui, sans-serif;
 }
 
-/* Print stylesheet for customer-ready Common Report PDF export */
 @media print {
   body {
     background: #ffffff !important;

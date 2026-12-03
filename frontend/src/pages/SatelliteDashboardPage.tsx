@@ -29,6 +29,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { useTheme } from '@/context/ThemeContext';
 import {
   DISCOM_TARIFFS,
   PANEL_TECHNOLOGIES,
@@ -187,6 +188,7 @@ export default function SatelliteDashboardPage() {
 
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const { isDark } = useTheme();
 
   useEffect(() => {
     if (!existingProjectId) return;
@@ -528,7 +530,7 @@ export default function SatelliteDashboardPage() {
             type="text"
             value={siteName}
             onChange={(e) => setSiteName(e.target.value)}
-            className="mt-2 bg-transparent text-xl sm:text-2xl font-extrabold text-white border-b border-transparent focus:border-emerald-400 focus:outline-none w-full"
+            className="mt-2 bg-transparent text-xl sm:text-2xl font-extrabold text-ink-text border-b border-transparent focus:border-signal-600 focus:outline-none w-full"
             aria-label="Site Name"
           />
         </div>
@@ -543,7 +545,7 @@ export default function SatelliteDashboardPage() {
       </div>
 
       {saveMessage && (
-        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300 flex items-center gap-2">
+        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{saveMessage}</span>
         </div>
@@ -614,7 +616,7 @@ export default function SatelliteDashboardPage() {
                   setLngInput(r.longitude.toFixed(5));
                   setZoom(18);
                 }}
-                className="rounded-lg border border-line bg-ink-mist px-2.5 py-1 text-[11px] text-ink-muted hover:border-emerald-400 hover:text-white truncate max-w-xs"
+                className="rounded-lg border border-line bg-ink-mist px-2.5 py-1 text-[11px] text-ink-muted hover:border-signal-600 hover:text-ink-text truncate max-w-xs"
               >
                 {r.displayName}
               </button>
@@ -623,7 +625,7 @@ export default function SatelliteDashboardPage() {
         )}
 
         {geoProviderNote && (
-          <p className="text-xs text-amber-300">{geoProviderNote}</p>
+          <p className="text-xs text-amber-700 dark:text-amber-300">{geoProviderNote}</p>
         )}
       </div>
 
@@ -636,7 +638,7 @@ export default function SatelliteDashboardPage() {
               <button
                 type="button"
                 onClick={() => setToolMode('pan')}
-                className={`btn text-xs py-1.5 px-3 ${toolMode === 'pan' ? 'bg-emerald-400 text-[#07110f]' : 'bg-ink-mist text-ink-muted'}`}
+                className={`btn text-xs py-1.5 px-3 ${toolMode === 'pan' ? 'bg-signal-600 text-white' : 'bg-ink-mist text-ink-muted hover:text-ink-text'}`}
               >
                 <Layers className="h-3.5 w-3.5" /> Pan / Inspect
               </button>
@@ -646,7 +648,7 @@ export default function SatelliteDashboardPage() {
                   setToolMode('draw');
                   setMeasurePoints([]);
                 }}
-                className={`btn text-xs py-1.5 px-3 ${toolMode === 'draw' ? 'bg-emerald-400 text-[#07110f]' : 'bg-ink-mist text-ink-muted'}`}
+                className={`btn text-xs py-1.5 px-3 ${toolMode === 'draw' ? 'bg-signal-600 text-white' : 'bg-ink-mist text-ink-muted hover:text-ink-text'}`}
               >
                 <Pencil className="h-3.5 w-3.5" /> Draw Area Polygon
               </button>
@@ -677,7 +679,7 @@ export default function SatelliteDashboardPage() {
                   setToolMode(toolMode === 'measure' ? 'pan' : 'measure');
                   setDraftPoints([]);
                 }}
-                className={`btn text-xs py-1.5 px-3 ${toolMode === 'measure' ? 'bg-sky-400 text-[#07110f]' : 'bg-ink-mist text-ink-muted'}`}
+                className={`btn text-xs py-1.5 px-3 ${toolMode === 'measure' ? 'bg-signal-600 text-white' : 'bg-ink-mist text-ink-muted hover:text-ink-text'}`}
               >
                 <Ruler className="h-3.5 w-3.5" /> Measure Distance
               </button>
@@ -715,7 +717,7 @@ export default function SatelliteDashboardPage() {
 
           <div className="card overflow-hidden relative">
             {tileErrorCount > 5 && (
-              <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 text-xs text-amber-300 flex items-center justify-between">
+              <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between">
                 <span>Live imagery tiles failed to load (offline or rate-limited). Switch layer or draw using GPS coordinates.</span>
                 <button type="button" onClick={() => setMapLayer('osm')} className="underline font-semibold">
                   Try OSM Layer
@@ -820,14 +822,14 @@ export default function SatelliteDashboardPage() {
 
             <div className="border-t border-line bg-ink-mist px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
               <span>{MAP_LAYERS[mapLayer].termsNote}</span>
-              <span className="font-mono text-white">
+              <span className="font-mono text-ink-text">
                 {center[0].toFixed(5)}°N, {center[1].toFixed(5)}°E
               </span>
             </div>
           </div>
 
           {footprintStatus && (
-            <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3 text-xs text-sky-300">
+            <div className="rounded-xl border border-signal-600/30 bg-signal-600/10 p-3 text-xs text-signal-700 dark:text-signal-300">
               {footprintStatus}
             </div>
           )}
@@ -837,9 +839,9 @@ export default function SatelliteDashboardPage() {
         <div className="xl:col-span-4 space-y-4">
           {/* NASA POWER Live Solar Resource Card */}
           {solarResource && (
-            <div className="card p-4 space-y-2 border-sky-500/30">
+            <div className="card p-4 space-y-2 border-signal-600/30">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-signal-700 dark:text-signal-300 flex items-center gap-1.5">
                   <Sun className="h-3.5 w-3.5" />
                   Solar Resource (NASA POWER)
                 </h3>
@@ -850,15 +852,15 @@ export default function SatelliteDashboardPage() {
               <div className="grid grid-cols-3 gap-2 text-xs">
                 <div className="rounded-lg border border-line bg-ink-mist p-2">
                   <p className="text-[10px] text-ink-faint">Peak Sun Hrs</p>
-                  <p className="font-mono font-bold text-white">{solarResource.peakSunHoursDaily} h/d</p>
+                  <p className="font-mono font-bold text-ink-text">{solarResource.peakSunHoursDaily} h/d</p>
                 </div>
                 <div className="rounded-lg border border-line bg-ink-mist p-2">
                   <p className="text-[10px] text-ink-faint">Spec. Yield</p>
-                  <p className="font-mono font-bold text-emerald-300">{solarResource.derivedYieldPerKw} kWh</p>
+                  <p className="font-mono font-bold text-emerald-700 dark:text-emerald-300">{solarResource.derivedYieldPerKw} kWh</p>
                 </div>
                 <div className="rounded-lg border border-line bg-ink-mist p-2">
                   <p className="text-[10px] text-ink-faint">Ambient Temp</p>
-                  <p className="font-mono font-bold text-white">
+                  <p className="font-mono font-bold text-ink-text">
                     {solarResource.avgAmbientTempC !== null ? `${solarResource.avgAmbientTempC}°C` : '—'}
                   </p>
                 </div>
@@ -869,7 +871,7 @@ export default function SatelliteDashboardPage() {
 
           {/* Site Configuration */}
           <div className="card p-4 space-y-3">
-            <h3 className="text-sm font-bold text-white">Space &amp; Solar Model Settings</h3>
+            <h3 className="text-sm font-bold text-ink-text">Space &amp; Solar Model Settings</h3>
             <div className="grid grid-cols-3 gap-1.5">
               {(['rooftop', 'open_space', 'combined'] as SpaceOptionMode[]).map((m) => (
                 <button
@@ -877,7 +879,7 @@ export default function SatelliteDashboardPage() {
                   type="button"
                   onClick={() => setSpaceMode(m)}
                   className={`rounded-lg border py-1.5 text-[11px] font-semibold capitalize ${
-                    spaceMode === m ? 'border-emerald-400 bg-emerald-500/15 text-emerald-300' : 'border-line bg-ink-mist text-ink-muted'
+                    spaceMode === m ? 'border-signal-600 bg-signal-600/10 text-signal-700 dark:border-emerald-400 dark:bg-emerald-500/15 dark:text-emerald-300' : 'border-line bg-ink-mist text-ink-muted'
                   }`}
                 >
                   {m.replace('_', ' ')}
@@ -932,32 +934,32 @@ export default function SatelliteDashboardPage() {
           {/* Selected Areas KPI Summary */}
           <div className="card p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-white">Selected Site Solar Potential</h3>
+              <h3 className="text-sm font-bold text-ink-text">Selected Site Solar Potential</h3>
               <span className="badge-emerald">{selectedPolygons.length} Zone(s)</span>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5 text-xs">
               <div className="rounded-lg border border-line bg-ink-mist p-2.5">
                 <p className="text-ink-faint">Gross / Usable Area</p>
-                <p className="font-mono font-bold text-white mt-0.5">
+                <p className="font-mono font-bold text-ink-text mt-0.5">
                   {solarResult.totalGrossAreaSqm} / {solarResult.usableAreaSqm} m²
                 </p>
               </div>
               <div className="rounded-lg border border-line bg-ink-mist p-2.5">
                 <p className="text-ink-faint">Est. Capacity &amp; Panels</p>
-                <p className="font-mono font-bold text-emerald-300 mt-0.5">
+                <p className="font-mono font-bold text-emerald-700 dark:text-emerald-300 mt-0.5">
                   {solarResult.estimatedCapacityKw} kWp ({solarResult.panelCount})
                 </p>
               </div>
               <div className="rounded-lg border border-line bg-ink-mist p-2.5">
                 <p className="text-ink-faint">Est. Annual Gen</p>
-                <p className="font-mono font-bold text-sky-400 mt-0.5">
+                <p className="font-mono font-bold text-signal-700 dark:text-signal-300 mt-0.5">
                   {formatNumber(solarResult.estimatedAnnualGenKwh)} kWh/yr
                 </p>
               </div>
               <div className="rounded-lg border border-line bg-ink-mist p-2.5">
                 <p className="text-ink-faint">Est. Savings &amp; Payback</p>
-                <p className="font-mono font-bold text-white mt-0.5">
+                <p className="font-mono font-bold text-ink-text mt-0.5">
                   {formatInr(solarResult.estimatedAnnualSavingsInr)}/yr • {solarResult.simplePaybackYears}y
                 </p>
               </div>
@@ -967,9 +969,9 @@ export default function SatelliteDashboardPage() {
             {selectedPolygons.length > 0 ? (
               <div className="space-y-1.5 max-h-40 overflow-y-auto pt-1">
                 {selectedPolygons.map((p) => (
-                  <div key={p.id} className="flex items-center justify-between rounded-lg border border-line bg-ink px-2.5 py-1.5 text-xs">
+                  <div key={p.id} className="flex items-center justify-between rounded-lg border border-line bg-ink-mist px-2.5 py-1.5 text-xs">
                     <div className="min-w-0">
-                      <p className="truncate font-medium text-white">{p.label}</p>
+                      <p className="truncate font-medium text-ink-text">{p.label}</p>
                       <p className="text-[10px] text-ink-faint">
                         {p.areaSqm} m² • {p.source === 'user_drawn' ? 'User-Drawn' : 'Sourced (OSM)'}
                       </p>
@@ -977,7 +979,7 @@ export default function SatelliteDashboardPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedPolygons((prev) => prev.filter((x) => x.id !== p.id))}
-                      className="text-ink-faint hover:text-rose-400 p-1"
+                      className="text-ink-faint hover:text-rose-500 p-1"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -997,13 +999,19 @@ export default function SatelliteDashboardPage() {
             <div className="h-36">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#20342c" />
-                  <XAxis dataKey="name" stroke="#71857a" fontSize={10} />
-                  <YAxis stroke="#71857a" fontSize={10} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#263349' : '#E2E8F0'} />
+                  <XAxis dataKey="name" stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={10} />
+                  <YAxis stroke={isDark ? '#94A3B8' : '#64748B'} fontSize={10} />
                   <Tooltip
-                    contentStyle={{ backgroundColor: '#0b1713', borderColor: '#20342c', fontSize: '11px' }}
+                    contentStyle={{
+                      backgroundColor: isDark ? '#111827' : '#FFFFFF',
+                      borderColor: isDark ? '#263349' : '#E2E8F0',
+                      color: isDark ? '#F8FAFC' : '#172033',
+                      fontSize: '11px',
+                      borderRadius: '8px',
+                    }}
                   />
-                  <Bar dataKey="area" fill="#34D3A2" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="area" fill={isDark ? '#10B981' : '#059669'} radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -1015,7 +1023,7 @@ export default function SatelliteDashboardPage() {
       <div className="card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-white">
+            <h2 className="text-base font-bold text-ink-text">
               Radius Site Cluster Analysis ({radiusM}m around {center[0].toFixed(4)}, {center[1].toFixed(4)})
             </h2>
             <p className="text-xs text-ink-muted">
@@ -1066,27 +1074,27 @@ export default function SatelliteDashboardPage() {
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 text-xs">
           <div className="rounded-lg border border-line bg-ink-mist p-3">
             <p className="text-ink-faint">Identified Buildings</p>
-            <p className="text-lg font-bold text-white">{radiusClusterStats.buildingCount}</p>
+            <p className="text-lg font-bold text-ink-text">{radiusClusterStats.buildingCount}</p>
           </div>
           <div className="rounded-lg border border-line bg-ink-mist p-3">
             <p className="text-ink-faint">Open Spaces</p>
-            <p className="text-lg font-bold text-white">{radiusClusterStats.openSpaceCount}</p>
+            <p className="text-lg font-bold text-ink-text">{radiusClusterStats.openSpaceCount}</p>
           </div>
           <div className="rounded-lg border border-line bg-ink-mist p-3">
             <p className="text-ink-faint">Total Roof Area</p>
-            <p className="text-lg font-bold text-white">{formatNumber(radiusClusterStats.totalBldgSqm)} m²</p>
+            <p className="text-lg font-bold text-ink-text">{formatNumber(radiusClusterStats.totalBldgSqm)} m²</p>
           </div>
           <div className="rounded-lg border border-line bg-ink-mist p-3">
             <p className="text-ink-faint">Cluster Solar Potential</p>
-            <p className="text-lg font-bold text-emerald-300">{formatNumber(radiusClusterStats.potentialKw, 1)} kWp</p>
+            <p className="text-lg font-bold text-emerald-700 dark:text-emerald-300">{formatNumber(radiusClusterStats.potentialKw, 1)} kWp</p>
           </div>
           <div className="rounded-lg border border-line bg-ink-mist p-3">
             <p className="text-ink-faint">Est. Annual Gen</p>
-            <p className="text-lg font-bold text-sky-400">{formatNumber(radiusClusterStats.annualKwh)} kWh</p>
+            <p className="text-lg font-bold text-signal-700 dark:text-signal-300">{formatNumber(radiusClusterStats.annualKwh)} kWh</p>
           </div>
           <div className="rounded-lg border border-line bg-ink-mist p-3">
             <p className="text-ink-faint">Est. Cluster Investment</p>
-            <p className="text-lg font-bold text-white">{formatInr(radiusClusterStats.capexInr)}</p>
+            <p className="text-lg font-bold text-ink-text">{formatInr(radiusClusterStats.capexInr)}</p>
           </div>
         </div>
 
@@ -1115,7 +1123,7 @@ export default function SatelliteDashboardPage() {
                   return (
                     <tr key={fp.id}>
                       <td className="py-2 pr-2 font-mono text-ink-muted">#{fp.priorityRank}</td>
-                      <td className="py-2 pr-3 font-medium text-white">
+                      <td className="py-2 pr-3 font-medium text-ink-text">
                         {fp.name}
                         <span className="block text-[10px] text-ink-faint">{fp.source}</span>
                       </td>
@@ -1138,17 +1146,17 @@ export default function SatelliteDashboardPage() {
                         </span>
                       </td>
                       <td className="py-2 pr-3 text-right font-mono">
-                        {fp.areaSqm} / <span className="text-emerald-300">{usable} m²</span>
+                        {fp.areaSqm} / <span className="text-emerald-700 dark:text-emerald-300">{usable} m²</span>
                       </td>
                       <td className="py-2 pr-3 text-right font-mono text-ink-muted">{fp.estimatedAzimuthDeg}°</td>
-                      <td className="py-2 pr-3 text-right font-mono text-emerald-300">{estKw} kWp</td>
+                      <td className="py-2 pr-3 text-right font-mono text-emerald-700 dark:text-emerald-300">{estKw} kWp</td>
                       <td className="py-2 pr-2 text-center">
                         <input
                           type="checkbox"
                           checked={isCompared}
                           onChange={() => toggleCompare(fp.id)}
                           aria-label={`Compare ${fp.name}`}
-                          className="h-3.5 w-3.5 accent-sky-400"
+                          className="h-3.5 w-3.5 accent-signal-600"
                         />
                       </td>
                       <td className="py-2 text-right">
@@ -1156,7 +1164,7 @@ export default function SatelliteDashboardPage() {
                           type="button"
                           onClick={() => toggleOsmFootprintSelection(fp)}
                           className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold ${
-                            isSelected ? 'bg-emerald-400 text-[#07110f]' : 'border border-line text-ink-muted hover:text-white'
+                            isSelected ? 'bg-signal-600 text-white' : 'border border-line text-ink-muted hover:text-ink-text'
                           }`}
                         >
                           <Plus className="h-3 w-3" />
@@ -1175,7 +1183,7 @@ export default function SatelliteDashboardPage() {
         {compareIds.length > 0 && (
           <div className="rounded-xl border border-sky-500/30 bg-ink-mist p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-sky-400">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-signal-700 dark:text-signal-300">
                 Side-by-Side Building Comparison ({compareIds.length}/4 Selected)
               </h3>
               <button type="button" onClick={() => setCompareIds([])} className="text-[11px] text-ink-muted underline">
@@ -1190,9 +1198,9 @@ export default function SatelliteDashboardPage() {
                 const kwh = Math.round(kw * effectiveYieldPerKw);
                 return (
                   <div key={b.id} className="rounded-lg border border-line bg-ink-surface p-3 space-y-1">
-                    <p className="font-bold text-white truncate">#{b.priorityRank} {b.name}</p>
+                    <p className="font-bold text-ink-text truncate">#{b.priorityRank} {b.name}</p>
                     <p className="text-[11px] text-ink-muted capitalize">{b.classification} • {b.suitabilityClass} ({Math.round(b.suitabilityScore * 100)}%)</p>
-                    <p className="font-mono text-emerald-300 font-bold">{kw} kWp • {formatNumber(kwh)} kWh/yr</p>
+                    <p className="font-mono text-emerald-700 dark:text-emerald-300 font-bold">{kw} kWp • {formatNumber(kwh)} kWh/yr</p>
                     <p className="text-[11px] text-ink-faint">Roof: {b.areaSqm} m² • Usable: {b.usableAreaSqm} m² • Azimuth: {b.estimatedAzimuthDeg}°</p>
                   </div>
                 );
@@ -1202,12 +1210,12 @@ export default function SatelliteDashboardPage() {
         )}
 
         {/* Provenance & Limitation Banner */}
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200 space-y-1">
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-800 dark:text-amber-200 space-y-1">
           <p className="font-bold flex items-center gap-1.5">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             Geospatial Data Provenance &amp; Engineering Limitations
           </p>
-          <ul className="list-disc pl-5 space-y-0.5 text-amber-100/80">
+          <ul className="list-disc pl-5 space-y-0.5 text-amber-900/80 dark:text-amber-100/80">
             {solarResult.limitations.map((l, i) => (
               <li key={i}>{l}</li>
             ))}

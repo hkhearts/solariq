@@ -39,7 +39,7 @@ function renderInlineFormatting(text: string): React.ReactNode[] {
   const parts = text.split(/(\*\*[^*]+\*\*|_[^_]+_)/g);
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**')) {
-      return <strong key={idx} className="font-semibold text-white">{part.slice(2, -2)}</strong>;
+      return <strong key={idx} className="font-semibold text-ink-text">{part.slice(2, -2)}</strong>;
     }
     if (part.startsWith('_') && part.endsWith('_') && part.length > 2) {
       return <em key={idx} className="italic text-ink-muted">{part.slice(1, -1)}</em>;
@@ -241,15 +241,15 @@ export default function ChatPage() {
                   key={c.id}
                   className={`group flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs cursor-pointer ${
                     activeConvId === c.id
-                      ? 'border-emerald-400/50 bg-emerald-500/15 text-white'
-                      : 'border-line bg-ink-mist text-ink-muted hover:text-white'
+                      ? 'border-signal-600/40 bg-signal-600/10 text-signal-700 dark:border-emerald-400/50 dark:bg-emerald-500/15 dark:text-ink-text'
+                      : 'border-line bg-ink-mist text-ink-muted hover:text-ink-text'
                   }`}
                   onClick={() => setActiveConvId(c.id)}
                 >
                   <div className="min-w-0">
                     <p className="truncate font-medium">{c.title}</p>
                     {c.bound_project_title && (
-                      <p className="truncate text-[10px] text-emerald-300">{c.bound_project_title}</p>
+                      <p className="truncate text-[10px] text-emerald-700 dark:text-emerald-300">{c.bound_project_title}</p>
                     )}
                   </div>
                   <button
@@ -284,8 +284,8 @@ export default function ChatPage() {
         {/* Context Control Bar */}
         <div className="border-b border-line bg-ink-mist px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-emerald-400" />
-            <span className="text-sm font-bold text-white">Solariq AI Solar Analyst</span>
+            <Sparkles className="h-4 w-4 text-signal-600 dark:text-emerald-400" />
+            <span className="text-sm font-bold text-ink-text">Solariq AI Solar Analyst</span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -310,7 +310,7 @@ export default function ChatPage() {
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 max-h-[60vh]">
           {messages.length === 0 && (
             <div className="text-center py-10 space-y-4">
-              <p className="text-sm font-semibold text-white">
+              <p className="text-sm font-semibold text-ink-text">
                 Ask about your saved solar analyses, BOQs, tariffs, payback, or government schemes.
               </p>
               <div className="flex flex-wrap justify-center gap-2">
@@ -324,7 +324,7 @@ export default function ChatPage() {
                     key={prompt}
                     type="button"
                     onClick={(e) => handleSend(e, prompt)}
-                    className="rounded-lg border border-line bg-ink-mist px-3 py-1.5 text-xs text-ink-muted hover:border-emerald-400 hover:text-white"
+                    className="rounded-lg border border-line bg-ink-mist px-3 py-1.5 text-xs text-ink-muted hover:border-signal-600 hover:text-ink-text"
                   >
                     {prompt}
                   </button>
@@ -339,14 +339,14 @@ export default function ChatPage() {
               className={`flex gap-3 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               {m.role === 'assistant' && (
-                <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
+                <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
                   <Bot className="h-4 w-4" />
                 </div>
               )}
               <div
                 className={`max-w-2xl rounded-xl px-4 py-3 text-xs leading-relaxed ${
                   m.role === 'user'
-                    ? 'bg-emerald-400 text-[#07110f] font-medium whitespace-pre-wrap'
+                    ? 'bg-signal-600 text-white font-medium whitespace-pre-wrap'
                     : 'border border-line bg-ink-mist text-ink-text'
                 }`}
               >
@@ -370,7 +370,7 @@ export default function ChatPage() {
         {/* Input Form */}
         <form onSubmit={(e) => handleSend(e)} className="border-t border-line p-3 sm:p-4 space-y-2 bg-ink-surface">
           {attachmentName && (
-            <div className="flex items-center justify-between rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-xs text-sky-300">
+            <div className="flex items-center justify-between rounded-lg border border-signal-600/30 bg-signal-600/10 px-3 py-1.5 text-xs text-signal-700 dark:text-signal-300">
               <span>Attached &amp; parsed: {attachmentName}</span>
               <button
                 type="button"

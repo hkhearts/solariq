@@ -4,6 +4,7 @@ import { ArrowRight, Building2, Home, Lock, Mail, ShieldCheck, Sparkles, User } 
 import { DISCOM_TARIFFS } from '@shared/solarEngine';
 import { useAuth } from '@/context/AuthContext';
 import { BrandMark } from '@/components/BrandMark';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 export default function AuthPage({ initialMode = 'login' }: { initialMode?: 'login' | 'register' }) {
   const { login, register } = useAuth();
@@ -53,13 +54,16 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: 'log
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-12 bg-ink">
+    <div className="relative min-h-screen flex items-center justify-center px-4 py-12 bg-ink">
+      <div className="absolute right-4 top-4 sm:right-6 sm:top-6">
+        <ThemeToggle />
+      </div>
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-3">
           <div className="flex justify-center">
             <BrandMark />
           </div>
-          <h1 className="text-2xl font-extrabold text-white">
+          <h1 className="text-2xl font-extrabold text-ink-text">
             {mode === 'login' ? 'Sign in to Solariq' : 'Create your Solariq Account'}
           </h1>
           <p className="text-xs text-ink-muted">
@@ -76,7 +80,7 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: 'log
                 setError(null);
               }}
               className={`rounded-md py-2 text-xs font-semibold transition ${
-                mode === 'login' ? 'bg-emerald-400 text-[#07110f]' : 'text-ink-muted hover:text-white'
+                mode === 'login' ? 'bg-signal-600 text-white shadow-soft' : 'text-ink-muted hover:text-ink-text'
               }`}
             >
               Sign In
@@ -88,7 +92,7 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: 'log
                 setError(null);
               }}
               className={`rounded-md py-2 text-xs font-semibold transition ${
-                mode === 'register' ? 'bg-emerald-400 text-[#07110f]' : 'text-ink-muted hover:text-white'
+                mode === 'register' ? 'bg-signal-600 text-white shadow-soft' : 'text-ink-muted hover:text-ink-text'
               }`}
             >
               Register
@@ -96,7 +100,7 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: 'log
           </div>
 
           {error && (
-            <div className="mb-4 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300">
+            <div className="mb-4 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-700 dark:text-rose-300">
               {error}
             </div>
           )}
@@ -127,7 +131,7 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: 'log
                       onClick={() => setCategory('residential')}
                       className={`flex items-center justify-center gap-2 rounded-lg border py-2.5 text-xs font-semibold transition ${
                         category === 'residential'
-                          ? 'border-emerald-400 bg-emerald-500/15 text-emerald-300'
+                          ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                           : 'border-line bg-ink-mist text-ink-muted'
                       }`}
                     >
@@ -139,7 +143,7 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: 'log
                       onClick={() => setCategory('commercial')}
                       className={`flex items-center justify-center gap-2 rounded-lg border py-2.5 text-xs font-semibold transition ${
                         category === 'commercial'
-                          ? 'border-sky-400 bg-sky-500/15 text-sky-400'
+                          ? 'border-signal-600 bg-signal-600/15 text-signal-700 dark:text-signal-300'
                           : 'border-line bg-ink-mist text-ink-muted'
                       }`}
                     >
@@ -250,7 +254,7 @@ export default function AuthPage({ initialMode = 'login' }: { initialMode?: 'log
               One-Click Demo Evaluation Sign-In
             </button>
             <p className="flex items-center justify-center gap-1.5 text-[11px] text-ink-faint">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
               HttpOnly HMAC-SHA256 Session Cookies • User-Isolated Data
             </p>
           </div>

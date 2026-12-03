@@ -192,8 +192,8 @@ export function DocumentUploadPanel<T = any>({
       /\.(png|jpg|jpeg|webp|bmp|tif|tiff)$/i.test(serverResult?.fileName || selectedFile?.name || ''),
   );
 
-  const borderAccent = accent === 'sky' ? 'border-sky-500/40 bg-sky-500/5' : 'border-emerald-500/40 bg-emerald-500/5';
-  const iconAccent = accent === 'sky' ? 'text-sky-400' : 'text-emerald-400';
+  const borderAccent = accent === 'sky' ? 'border-signal-600/40 bg-signal-600/5' : 'border-emerald-500/40 bg-emerald-500/5';
+  const iconAccent = accent === 'sky' ? 'text-signal-600 dark:text-signal-400' : 'text-emerald-600 dark:text-emerald-400';
 
   return (
     <div className="space-y-4">
@@ -202,7 +202,7 @@ export function DocumentUploadPanel<T = any>({
           <div className="flex items-start gap-3">
             <UploadCloud className={`h-6 w-6 ${iconAccent} shrink-0 mt-0.5`} />
             <div>
-              <p className="text-sm font-semibold text-white">
+              <p className="text-sm font-semibold text-ink-text">
                 {selectedFile ? `Selected: ${selectedFile.name}` : title}
               </p>
               <p className="text-xs text-ink-muted">{subtitle}</p>
@@ -225,7 +225,7 @@ export function DocumentUploadPanel<T = any>({
               <button
                 type="button"
                 onClick={clearSelection}
-                className="btn-outline text-xs text-rose-300 border-rose-500/30 hover:bg-rose-500/10"
+                className="btn-outline text-xs text-rose-600 dark:text-rose-300 border-rose-500/30 hover:bg-rose-500/10"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Remove
@@ -235,7 +235,7 @@ export function DocumentUploadPanel<T = any>({
         </div>
 
         {clientError && (
-          <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-300 flex items-center gap-2">
+          <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>{clientError}</span>
           </div>
@@ -248,7 +248,7 @@ export function DocumentUploadPanel<T = any>({
                 <button
                   type="button"
                   onClick={() => setShowFullPreview((p) => !p)}
-                  className="group relative h-20 w-28 shrink-0 overflow-hidden rounded-lg border border-line bg-ink"
+                  className="group relative h-20 w-28 shrink-0 overflow-hidden rounded-lg border border-line bg-ink-mist"
                   title="Click to toggle preview"
                 >
                   <img src={previewUrl} alt={selectedFile.name} className="h-full w-full object-cover" />
@@ -257,25 +257,25 @@ export function DocumentUploadPanel<T = any>({
                   </span>
                 </button>
               ) : (
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-line bg-ink">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-line bg-ink-mist">
                   <FileText className="h-6 w-6 text-ink-muted" />
                 </div>
               )}
 
               <div className="min-w-0 space-y-1">
-                <p className="truncate text-xs font-semibold text-white">{selectedFile.name}</p>
+                <p className="truncate text-xs font-semibold text-ink-text">{selectedFile.name}</p>
                 <p className="text-[11px] text-ink-faint">
                   {selectedFile.type || 'document'} • {(selectedFile.size / 1024).toFixed(1)} KB
                 </p>
                 {uploading && (
                   <div className="space-y-1 pt-1 w-56 max-w-full">
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink-mist">
                       <div
                         className="h-full bg-emerald-500 transition-all duration-200"
                         style={{ width: `${progressPct}%` }}
                       />
                     </div>
-                    <p className="text-[11px] text-emerald-300">{stageText} ({progressPct}%)</p>
+                    <p className="text-[11px] text-emerald-700 dark:text-emerald-300">{stageText} ({progressPct}%)</p>
                   </div>
                 )}
               </div>
@@ -317,7 +317,7 @@ export function DocumentUploadPanel<T = any>({
       </div>
 
       {uploadError && (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-xs text-rose-300 flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-xs text-rose-700 dark:text-rose-300 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>{uploadError}</span>
@@ -331,7 +331,7 @@ export function DocumentUploadPanel<T = any>({
       )}
 
       {serverResult && (
-        <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-4 space-y-3">
+        <div className="rounded-xl border border-signal-600/30 bg-signal-600/10 p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="badge-sky">Method: {extInfo.extractionMethod || 'ocr'}</span>
@@ -345,7 +345,7 @@ export function DocumentUploadPanel<T = any>({
                   href={serverResult.fileUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-[11px] font-semibold text-sky-300 underline hover:text-sky-200"
+                  className="text-[11px] font-semibold text-signal-700 dark:text-signal-300 underline hover:opacity-80"
                 >
                   Open Stored File
                 </a>
@@ -363,15 +363,15 @@ export function DocumentUploadPanel<T = any>({
           {extInfo.confidenceNote && <p className="text-xs text-ink-text">{extInfo.confidenceNote}</p>}
 
           {Array.isArray(extInfo.missingFields) && extInfo.missingFields.length > 0 && (
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-200">
+            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-800 dark:text-amber-200">
               Fields requiring manual entry/verification: <span className="font-mono">{extInfo.missingFields.join(', ')}</span>
             </div>
           )}
 
           {extInfo.rawTextPreview && (
             <details className="text-xs">
-              <summary className="cursor-pointer text-sky-400 font-semibold">View raw extracted text snippet</summary>
-              <pre className="mt-2 max-h-36 overflow-y-auto rounded bg-ink p-2.5 font-mono text-[11px] text-ink-muted whitespace-pre-wrap">
+              <summary className="cursor-pointer text-signal-700 dark:text-signal-300 font-semibold">View raw extracted text snippet</summary>
+              <pre className="mt-2 max-h-36 overflow-y-auto rounded border border-line bg-ink-mist p-2.5 font-mono text-[11px] text-ink-muted whitespace-pre-wrap">
                 {extInfo.rawTextPreview}
               </pre>
             </details>

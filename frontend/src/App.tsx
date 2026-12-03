@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { ThemeProvider } from '@/context/ThemeContext';
 import { AppLayout } from '@/components/AppLayout';
 import AuthPage from '@/pages/AuthPage';
 import DashboardPage from '@/pages/DashboardPage';
@@ -35,9 +36,14 @@ function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-export default function App() {
+function ThemedApp() {
+  const { user } = useAuth();
+  const preferredTheme = user?.preferences?.theme === 'dark' || user?.preferences?.theme === 'light'
+    ? user.preferences.theme
+    : undefined;
+
   return (
-    <AuthProvider>
+    <ThemeProvider isAuthenticated={Boolean(user)} authenticatedTheme={preferredTheme}>
       <BrowserRouter>
         <Routes>
           <Route
@@ -80,6 +86,14 @@ export default function App() {
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </BrowserRouter>
+    </ThemeProvider>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <ThemedApp />
     </AuthProvider>
   );
 }

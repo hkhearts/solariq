@@ -277,7 +277,7 @@ export default function ResidentialWizardPage() {
             type="text"
             value={projectTitle}
             onChange={(e) => setProjectTitle(e.target.value)}
-            className="mt-2 bg-transparent text-xl sm:text-2xl font-extrabold text-white border-b border-transparent focus:border-emerald-400 focus:outline-none w-full"
+            className="mt-2 bg-transparent text-xl sm:text-2xl font-extrabold text-ink-text border-b border-transparent focus:border-signal-600 focus:outline-none w-full"
             aria-label="Project Title"
           />
         </div>
@@ -318,15 +318,15 @@ export default function ResidentialWizardPage() {
                 onClick={() => goToStep(num)}
                 className={`flex-1 flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition ${
                   active
-                    ? 'bg-emerald-400 text-[#07110f]'
+                    ? 'bg-signal-600 text-white'
                     : done
-                      ? 'bg-emerald-500/15 text-emerald-300'
-                      : 'bg-ink-mist text-ink-muted hover:text-white'
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-ink-mist text-ink-muted hover:text-ink-text'
                 }`}
               >
                 <span
                   className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-bold ${
-                    active ? 'bg-[#07110f] text-emerald-400' : 'bg-white/10'
+                    active ? 'bg-white text-signal-600' : 'bg-line text-ink-text'
                   }`}
                 >
                   {num}
@@ -339,14 +339,14 @@ export default function ResidentialWizardPage() {
       </div>
 
       {validationError && (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs text-rose-300 flex items-center gap-2">
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{validationError}</span>
         </div>
       )}
 
       {saveFeedback && (
-        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-xs text-emerald-300 flex items-center gap-2">
+        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{saveFeedback}</span>
         </div>
@@ -356,7 +356,7 @@ export default function ResidentialWizardPage() {
       {step === 1 && (
         <div className="card p-6 space-y-5">
           <div>
-            <h2 className="text-lg font-bold text-white">Step 1 — Customer &amp; Site Information</h2>
+            <h2 className="text-lg font-bold text-ink-text">Step 1 — Customer &amp; Site Information</h2>
             <p className="text-xs text-ink-muted">Enter residential consumer details and DISCOM jurisdiction</p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -518,7 +518,7 @@ export default function ResidentialWizardPage() {
       {step === 2 && (
         <div className="card p-6 space-y-6">
           <div>
-            <h2 className="text-lg font-bold text-white">Step 2 — Electricity Consumption &amp; Bill Upload</h2>
+            <h2 className="text-lg font-bold text-ink-text">Step 2 — Electricity Consumption &amp; Bill Upload</h2>
             <p className="text-xs text-ink-muted">
               Upload an electricity bill (PNG, JPG, PDF, TXT) to run OCR extraction, then verify and edit all extracted values.
             </p>
@@ -634,21 +634,21 @@ export default function ResidentialWizardPage() {
         <div className="card p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-white">Step 3 — Property &amp; Rooftop Assessment</h2>
+              <h2 className="text-lg font-bold text-ink-text">Step 3 — Property &amp; Rooftop Assessment</h2>
               <p className="text-xs text-ink-muted">Provide dimensions in sq.ft or m² — live conversion applied automatically</p>
             </div>
             <div className="inline-flex rounded-lg border border-line bg-ink-mist p-1 text-xs">
               <button
                 type="button"
                 onClick={() => setAreaUnit('sqft')}
-                className={`rounded-md px-3 py-1 font-semibold ${areaUnit === 'sqft' ? 'bg-emerald-400 text-[#07110f]' : 'text-ink-muted'}`}
+                className={`rounded-md px-3 py-1 font-semibold ${areaUnit === 'sqft' ? 'bg-signal-600 text-white' : 'text-ink-muted hover:text-ink-text'}`}
               >
                 sq.ft
               </button>
               <button
                 type="button"
                 onClick={() => setAreaUnit('sqm')}
-                className={`rounded-md px-3 py-1 font-semibold ${areaUnit === 'sqm' ? 'bg-emerald-400 text-[#07110f]' : 'text-ink-muted'}`}
+                className={`rounded-md px-3 py-1 font-semibold ${areaUnit === 'sqm' ? 'bg-signal-600 text-white' : 'text-ink-muted hover:text-ink-text'}`}
               >
                 m²
               </button>
@@ -691,7 +691,7 @@ export default function ResidentialWizardPage() {
                 value={areaDisplay(form.usableRooftopAreaSqm)}
                 onChange={(e) => updateField('usableRooftopAreaSqm', parseAreaInput(Number(e.target.value)))}
               />
-              <p className="mt-1 text-[11px] text-emerald-300">
+              <p className="mt-1 text-[11px] text-emerald-700 dark:text-emerald-300">
                 Max capacity fit: ~{result.maxRoofCapacityKw} kWp ({form.usableRooftopAreaSqm} m²)
               </p>
             </div>
@@ -758,7 +758,7 @@ export default function ResidentialWizardPage() {
       {step === 4 && (
         <div className="space-y-6">
           <div className="card p-6 space-y-5">
-            <h2 className="text-lg font-bold text-white">Step 4 — Solar System Configuration &amp; Subsidy Check</h2>
+            <h2 className="text-lg font-bold text-ink-text">Step 4 — Solar System Configuration &amp; Subsidy Check</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <label className="label">Panel Technology</label>
@@ -809,7 +809,7 @@ export default function ResidentialWizardPage() {
                 className="mt-1 h-4 w-4 accent-emerald-400"
               />
               <label htmlFor="pmsg-confirm" className="text-xs text-ink-text cursor-pointer">
-                <strong className="text-white block">Confirm PM Surya Ghar / State Subsidy Eligibility Conditions</strong>
+                <strong className="text-ink-text block">Confirm PM Surya Ghar / State Subsidy Eligibility Conditions</strong>
                 I confirm this is a residential grid-connected meter, ALMM DCR modules will be used, and no prior MNRE residential subsidy was claimed on this meter. ({result.subsidy.reason})
               </label>
             </div>
@@ -818,12 +818,12 @@ export default function ResidentialWizardPage() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="card p-4">
               <p className="text-xs text-ink-faint">Recommended Capacity</p>
-              <p className="mt-1 text-xl font-extrabold text-emerald-300">{result.recommendedSystemSizeKw} kWp</p>
+              <p className="mt-1 text-xl font-extrabold text-emerald-700 dark:text-emerald-300">{result.recommendedSystemSizeKw} kWp</p>
               <p className="text-[11px] text-ink-muted">{result.panelCount} × {result.panelTech.wattageWp}Wp panels</p>
             </div>
             <div className="card p-4">
               <p className="text-xs text-ink-faint">Roof Area Needed / Avail</p>
-              <p className="mt-1 text-xl font-extrabold text-white">
+              <p className="mt-1 text-xl font-extrabold text-ink-text">
                 {result.requiredPanelAreaSqm} / {result.availableUsableRoofSqm} m²
               </p>
               <p className="text-[11px] text-ink-muted">
@@ -832,13 +832,13 @@ export default function ResidentialWizardPage() {
             </div>
             <div className="card p-4">
               <p className="text-xs text-ink-faint">Est. Monthly / Yr-1 Gen</p>
-              <p className="mt-1 text-xl font-extrabold text-sky-400">{formatNumber(result.monthlyGenerationAvgKwh)} kWh/mo</p>
+              <p className="mt-1 text-xl font-extrabold text-signal-700 dark:text-signal-300">{formatNumber(result.monthlyGenerationAvgKwh)} kWh/mo</p>
               <p className="text-[11px] text-ink-muted">{formatNumber(result.annualGenerationYear1Kwh)} kWh in Yr 1</p>
             </div>
             <div className="card p-4">
               <p className="text-xs text-ink-faint">Net Cost (After Subsidy)</p>
-              <p className="mt-1 text-xl font-extrabold text-white">{formatInr(result.netInstallationCostInr)}</p>
-              <p className="text-[11px] text-emerald-300">
+              <p className="mt-1 text-xl font-extrabold text-ink-text">{formatInr(result.netInstallationCostInr)}</p>
+              <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
                 Gross {formatInr(result.grossInstallationCostInr)} − {formatInr(result.subsidy.totalSubsidyInr)}
               </p>
             </div>
@@ -850,7 +850,7 @@ export default function ResidentialWizardPage() {
       {step === 5 && (
         <div className="space-y-6">
           <div className="card p-6 space-y-4">
-            <h2 className="text-lg font-bold text-white">Step 5 — Solar ROI &amp; Adjustable Financial Assumptions</h2>
+            <h2 className="text-lg font-bold text-ink-text">Step 5 — Solar ROI &amp; Adjustable Financial Assumptions</h2>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div>
                 <label className="label">Tariff Escalation (%/yr)</label>
@@ -898,12 +898,12 @@ export default function ResidentialWizardPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="card p-5">
               <p className="text-xs text-ink-faint">Simple ROI (Year-1 Net / Net Cost)</p>
-              <p className="mt-1 text-2xl font-extrabold text-emerald-300">{result.simpleRoiPct}%</p>
+              <p className="mt-1 text-2xl font-extrabold text-emerald-700 dark:text-emerald-300">{result.simpleRoiPct}%</p>
               <p className="text-xs text-ink-muted">Yr-1 Net Savings: {formatInr(result.year1NetSavingsInr)}</p>
             </div>
             <div className="card p-5">
               <p className="text-xs text-ink-faint">Payback Period (Simple vs Cashflow)</p>
-              <p className="mt-1 text-2xl font-extrabold text-white">
+              <p className="mt-1 text-2xl font-extrabold text-ink-text">
                 {result.cashflowPaybackYears ?? result.simplePaybackYears} yrs
               </p>
               <p className="text-xs text-ink-muted">
@@ -912,12 +912,12 @@ export default function ResidentialWizardPage() {
             </div>
             <div className="card p-5">
               <p className="text-xs text-ink-faint">20-Year Lifetime Net Savings</p>
-              <p className="mt-1 text-2xl font-extrabold text-emerald-300">{formatInr(result.lifetimeNetSavingsInr)}</p>
+              <p className="mt-1 text-2xl font-extrabold text-emerald-700 dark:text-emerald-300">{formatInr(result.lifetimeNetSavingsInr)}</p>
               <p className="text-xs text-ink-muted">Cumulative ROI: {result.lifetimeRoiPct}%</p>
             </div>
             <div className="card p-5">
               <p className="text-xs text-ink-faint">Cashflow IRR, NPV &amp; LCOE</p>
-              <p className="mt-1 text-2xl font-extrabold text-sky-400">
+              <p className="mt-1 text-2xl font-extrabold text-signal-700 dark:text-signal-300">
                 {result.irrPct !== null ? `${result.irrPct}% IRR` : '—'} • ₹{result.lcoeInrPerKwh}/kWh
               </p>
               <p className="text-xs text-ink-muted">
@@ -928,14 +928,14 @@ export default function ResidentialWizardPage() {
 
           {/* 3-Scenario Yield Sensitivity Band */}
           <div className="card p-5 space-y-3">
-            <h3 className="text-sm font-bold text-white">Yield Sensitivity Scenarios (Conservative / Base / Optimistic)</h3>
+            <h3 className="text-sm font-bold text-ink-text">Yield Sensitivity Scenarios (Conservative / Base / Optimistic)</h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
               {result.scenarios.map((sc) => (
                 <div key={sc.label} className="rounded-lg border border-line bg-ink-mist p-3.5 space-y-1">
-                  <p className="font-bold text-emerald-300">{sc.label}</p>
-                  <p className="text-ink-muted">Yr-1 Gen: <strong className="text-white">{formatNumber(sc.year1GenKwh)} kWh</strong></p>
-                  <p className="text-ink-muted">Yr-1 Net Savings: <strong className="text-white">{formatInr(sc.year1NetSavingsInr)}</strong></p>
-                  <p className="text-ink-muted">Payback: <strong className="text-white">{sc.simplePaybackYears} yrs</strong> • 20-Yr Net: <strong className="text-emerald-300">{formatInr(sc.lifetimeNetSavingsInr)}</strong></p>
+                  <p className="font-bold text-emerald-700 dark:text-emerald-300">{sc.label}</p>
+                  <p className="text-ink-muted">Yr-1 Gen: <strong className="text-ink-text">{formatNumber(sc.year1GenKwh)} kWh</strong></p>
+                  <p className="text-ink-muted">Yr-1 Net Savings: <strong className="text-ink-text">{formatInr(sc.year1NetSavingsInr)}</strong></p>
+                  <p className="text-ink-muted">Payback: <strong className="text-ink-text">{sc.simplePaybackYears} yrs</strong> • 20-Yr Net: <strong className="text-emerald-700 dark:text-emerald-300">{formatInr(sc.lifetimeNetSavingsInr)}</strong></p>
                 </div>
               ))}
             </div>
@@ -957,7 +957,7 @@ export default function ResidentialWizardPage() {
           <div className="card p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-base font-bold text-white">20-Year Year-by-Year Financial &amp; Energy Projection</h3>
+                <h3 className="text-base font-bold text-ink-text">20-Year Year-by-Year Financial &amp; Energy Projection</h3>
                 <p className="text-xs text-ink-muted">
                   Tariff escalation {result.assumptions.tariffEscalationPct}%/yr • PV degradation {result.assumptions.degradationPct}%/yr • O&amp;M ₹{result.assumptions.annualOmPerKwInr}/kW/yr (+{result.assumptions.omEscalationPct}%/yr)
                 </p>
@@ -981,15 +981,15 @@ export default function ResidentialWizardPage() {
                 </thead>
                 <tbody className="divide-y divide-line/50 font-mono">
                   {result.projections.map((row) => (
-                    <tr key={row.year} className="hover:bg-white/[0.02]">
-                      <td className="py-2 pr-3 font-bold text-white">Y{row.year}</td>
+                    <tr key={row.year} className="hover:bg-ink-mist/60 transition-colors">
+                      <td className="py-2 pr-3 font-bold text-ink-text">Y{row.year}</td>
                       <td className="py-2 pr-3 text-right">{formatNumber(row.generationKwh)}</td>
                       <td className="py-2 pr-3 text-right text-ink-muted">{row.degradationFactorPct}%</td>
                       <td className="py-2 pr-3 text-right">₹{row.tariffPerKwh.toFixed(2)}</td>
                       <td className="py-2 pr-3 text-right">{formatInr(row.grossSavingsInr)}</td>
                       <td className="py-2 pr-3 text-right text-ink-muted">{formatInr(row.maintenanceCostInr)}</td>
-                      <td className="py-2 pr-3 text-right text-emerald-300">{formatInr(row.annualNetSavingsInr)}</td>
-                      <td className={`py-2 pr-3 text-right ${row.cumulativeNetCashFlowInr >= 0 ? 'text-emerald-300' : 'text-amber-300'}`}>
+                      <td className="py-2 pr-3 text-right text-emerald-700 dark:text-emerald-300">{formatInr(row.annualNetSavingsInr)}</td>
+                      <td className={`py-2 pr-3 text-right ${row.cumulativeNetCashFlowInr >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}`}>
                         {formatInr(row.cumulativeNetCashFlowInr)}
                       </td>
                       <td className="py-2 pr-3 text-right">{row.cumulativeRoiPct}%</td>
@@ -1020,13 +1020,13 @@ export default function ResidentialWizardPage() {
         <div className="space-y-6">
           <div className="card p-6 space-y-4">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-emerald-400" />
-              <h2 className="text-lg font-bold text-white">Step 7 — Homeowner Recommendations &amp; Final Review</h2>
+              <Sparkles className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+              <h2 className="text-lg font-bold text-ink-text">Step 7 — Homeowner Recommendations &amp; Final Review</h2>
             </div>
             <ul className="space-y-2.5 text-sm text-ink-text">
               {result.recommendations.map((rec, i) => (
                 <li key={i} className="flex items-start gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <span>{rec}</span>
                 </li>
               ))}
@@ -1045,8 +1045,8 @@ export default function ResidentialWizardPage() {
 
           <div className="card p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div>
-              <p className="text-sm font-bold text-white flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-emerald-400" />
+              <p className="text-sm font-bold text-ink-text flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                 Ready to save &amp; generate customer report?
               </p>
               <p className="text-xs text-ink-muted">

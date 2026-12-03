@@ -27,8 +27,8 @@ export default function ReportsPage() {
   return (
     <div className="space-y-6">
       <div className="card p-5">
-        <h1 className="text-xl font-extrabold text-white flex items-center gap-2">
-          <FileSpreadsheet className="h-5 w-5 text-emerald-400" />
+        <h1 className="text-xl font-extrabold text-ink-text flex items-center gap-2">
+          <FileSpreadsheet className="h-5 w-5 text-signal-600 dark:text-emerald-400" />
           Generated Solar Intelligence Reports
         </h1>
         <p className="text-xs text-ink-muted">
@@ -49,21 +49,21 @@ export default function ReportsPage() {
               <Link
                 key={rep.id}
                 to={`/reports/${rep.id}`}
-                className="card-muted p-4 hover:border-emerald-400/50 transition flex flex-col justify-between gap-3"
+                className="card-muted p-4 hover:border-signal-600/50 transition flex flex-col justify-between gap-3"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] text-emerald-300">{rep.report_number}</span>
+                    <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-300">{rep.report_number}</span>
                     <span className="badge-muted uppercase">{rep.module_type}</span>
                   </div>
-                  <h3 className="mt-2 text-sm font-bold text-white">{rep.title}</h3>
+                  <h3 className="mt-2 text-sm font-bold text-ink-text">{rep.title}</h3>
                   <p className="mt-1 text-xs text-ink-muted">
                     {rep.customer_name || 'Client'} • {rep.location_label || 'India'}
                   </p>
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-ink-faint pt-2 border-t border-line">
                   <span>{new Date(rep.created_at).toLocaleDateString('en-IN')}</span>
-                  <span className="text-emerald-300 font-semibold inline-flex items-center gap-1">
+                  <span className="text-signal-700 dark:text-emerald-300 font-semibold inline-flex items-center gap-1">
                     Open Report <ArrowRight className="h-3 w-3" />
                   </span>
                 </div>

@@ -289,7 +289,7 @@ export default function CommercialWizardPage() {
             type="text"
             value={projectTitle}
             onChange={(e) => setProjectTitle(e.target.value)}
-            className="mt-2 bg-transparent text-xl sm:text-2xl font-extrabold text-white border-b border-transparent focus:border-sky-400 focus:outline-none w-full"
+            className="mt-2 bg-transparent text-xl sm:text-2xl font-extrabold text-ink-text border-b border-transparent focus:border-signal-600 focus:outline-none w-full"
             aria-label="Commercial Project Title"
           />
         </div>
@@ -320,13 +320,13 @@ export default function CommercialWizardPage() {
                 onClick={() => validateAndGo(num)}
                 className={`flex-1 flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition ${
                   active
-                    ? 'bg-sky-400 text-[#07110f]'
+                    ? 'bg-signal-600 text-white'
                     : done
-                      ? 'bg-sky-500/15 text-sky-400'
-                      : 'bg-ink-mist text-ink-muted hover:text-white'
+                      ? 'bg-signal-600/15 text-signal-700 dark:text-signal-300'
+                      : 'bg-ink-mist text-ink-muted hover:text-ink-text'
                 }`}
               >
-                <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-bold ${active ? 'bg-[#07110f] text-sky-400' : 'bg-white/10'}`}>
+                <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-bold ${active ? 'bg-white text-signal-600' : 'bg-line text-ink-text'}`}>
                   {num}
                 </span>
                 <span className="truncate">{label}</span>
@@ -337,13 +337,13 @@ export default function CommercialWizardPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs text-rose-300 flex items-center gap-2">
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
       {feedback && (
-        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-xs text-emerald-300 flex items-center gap-2">
+        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{feedback}</span>
         </div>
@@ -352,7 +352,7 @@ export default function CommercialWizardPage() {
       {/* STEP 1: COMMERCIAL CUSTOMER PROFILE */}
       {step === 1 && (
         <div className="card p-6 space-y-5">
-          <h2 className="text-lg font-bold text-white">Step 1 — Commercial Facility &amp; Customer Information</h2>
+          <h2 className="text-lg font-bold text-ink-text">Step 1 — Commercial Facility &amp; Customer Information</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="label">Company / Organization Name *</label>
@@ -431,7 +431,7 @@ export default function CommercialWizardPage() {
       {step === 2 && (
         <div className="card p-6 space-y-6">
           <div>
-            <h2 className="text-lg font-bold text-white">Step 2 — BOQ Document Upload &amp; Structured Review</h2>
+            <h2 className="text-lg font-bold text-ink-text">Step 2 — BOQ Document Upload &amp; Structured Review</h2>
             <p className="text-xs text-ink-muted">
               Upload Excel (.xlsx/.xls/.csv), PDF, or scanned images (.png/.jpg). Review, edit, and add missing energy parameters.
             </p>
@@ -478,7 +478,7 @@ export default function CommercialWizardPage() {
           {/* Editable BOQ Table */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-white">Structured Equipment &amp; Load Schedule</h3>
+              <h3 className="text-sm font-bold text-ink-text">Structured Equipment &amp; Load Schedule</h3>
               <button type="button" onClick={addBoqRow} className="btn-outline text-xs py-1.5 px-3">
                 <Plus className="h-3.5 w-3.5" /> Add Equipment Row
               </button>
@@ -571,12 +571,12 @@ export default function CommercialWizardPage() {
         <div className="card p-6 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-white">Step 3 — Site Space Assessment</h2>
+              <h2 className="text-lg font-bold text-ink-text">Step 3 — Site Space Assessment</h2>
               <p className="text-xs text-ink-muted">Model Rooftop, Open Space, or Combined deployment with configurable setback factors</p>
             </div>
             <div className="inline-flex rounded-lg border border-line bg-ink-mist p-1 text-xs">
-              <button type="button" onClick={() => setAreaUnit('sqm')} className={`rounded-md px-3 py-1 font-semibold ${areaUnit === 'sqm' ? 'bg-sky-400 text-[#07110f]' : 'text-ink-muted'}`}>m²</button>
-              <button type="button" onClick={() => setAreaUnit('sqft')} className={`rounded-md px-3 py-1 font-semibold ${areaUnit === 'sqft' ? 'bg-sky-400 text-[#07110f]' : 'text-ink-muted'}`}>sq.ft</button>
+              <button type="button" onClick={() => setAreaUnit('sqm')} className={`rounded-md px-3 py-1 font-semibold ${areaUnit === 'sqm' ? 'bg-signal-600 text-white' : 'text-ink-muted hover:text-ink-text'}`}>m²</button>
+              <button type="button" onClick={() => setAreaUnit('sqft')} className={`rounded-md px-3 py-1 font-semibold ${areaUnit === 'sqft' ? 'bg-signal-600 text-white' : 'text-ink-muted hover:text-ink-text'}`}>sq.ft</button>
             </div>
           </div>
 
@@ -594,11 +594,11 @@ export default function CommercialWizardPage() {
                 onClick={() => updateField('spaceMode', opt.id)}
                 className={`rounded-xl border p-4 text-left transition ${
                   form.spaceMode === opt.id
-                    ? 'border-sky-400 bg-sky-500/15'
-                    : 'border-line bg-ink-mist hover:border-white/25'
+                    ? 'border-signal-600 bg-signal-600/10'
+                    : 'border-line bg-ink-mist hover:border-ink-faint'
                 }`}
               >
-                <p className="text-xs font-bold text-white">{opt.title}</p>
+                <p className="text-xs font-bold text-ink-text">{opt.title}</p>
                 <p className="mt-1 text-[11px] text-ink-muted">{opt.desc}</p>
               </button>
             ))}
@@ -606,7 +606,7 @@ export default function CommercialWizardPage() {
 
           {(form.spaceMode === 'rooftop' || form.spaceMode === 'combined') && (
             <div className="rounded-xl border border-line bg-ink-mist p-5 space-y-4">
-              <h3 className="text-sm font-bold text-emerald-300">Zone A — Rooftop Parameters</h3>
+              <h3 className="text-sm font-bold text-emerald-700 dark:text-emerald-300">Zone A — Rooftop Parameters</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                 <div>
                   <label className="label">Total Roof ({areaUnit})</label>
@@ -677,7 +677,7 @@ export default function CommercialWizardPage() {
       {step === 4 && (
         <div className="space-y-6">
           <div className="card p-6 space-y-4">
-            <h2 className="text-lg font-bold text-white">Step 4 — Solar Layout &amp; Module Configuration</h2>
+            <h2 className="text-lg font-bold text-ink-text">Step 4 — Solar Layout &amp; Module Configuration</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {(form.spaceMode === 'rooftop' || form.spaceMode === 'combined') && (
                 <div>
@@ -710,7 +710,7 @@ export default function CommercialWizardPage() {
             {result.rooftopSummary && (
               <div className="card p-5 space-y-2">
                 <span className="badge-emerald">Zone A: Rooftop</span>
-                <p className="text-xl font-extrabold text-white">{result.rooftopSummary.allocatedCapacityKw} kWp</p>
+                <p className="text-xl font-extrabold text-ink-text">{result.rooftopSummary.allocatedCapacityKw} kWp</p>
                 <p className="text-xs text-ink-muted">
                   Net Installable Area: {result.rooftopSummary.netInstallableAreaSqm} m² • {result.rooftopSummary.panelCount} modules • {result.rooftopSummary.spaceUtilizationPct}% space utilization
                 </p>
@@ -719,7 +719,7 @@ export default function CommercialWizardPage() {
             {result.openSpaceSummary && (
               <div className="card p-5 space-y-2">
                 <span className="badge-sky">Zone B: Open Space</span>
-                <p className="text-xl font-extrabold text-white">{result.openSpaceSummary.allocatedCapacityKw} kWp</p>
+                <p className="text-xl font-extrabold text-ink-text">{result.openSpaceSummary.allocatedCapacityKw} kWp</p>
                 <p className="text-xs text-ink-muted">
                   Net Installable Area: {result.openSpaceSummary.netInstallableAreaSqm} m² • {result.openSpaceSummary.panelCount} modules • {result.openSpaceSummary.spaceUtilizationPct}% space utilization
                 </p>
@@ -727,7 +727,7 @@ export default function CommercialWizardPage() {
             )}
             <div className="card p-5 space-y-2 border-emerald-500/35">
               <span className="badge-amber">Combined Plant Summary</span>
-              <p className="text-xl font-extrabold text-emerald-300">{result.recommendedSystemSizeKw} kWp</p>
+              <p className="text-xl font-extrabold text-emerald-700 dark:text-emerald-300">{result.recommendedSystemSizeKw} kWp</p>
               <p className="text-xs text-ink-muted">
                 {result.totalPanelCount} Total Modules • Max Site Potential: {result.combinedMaxCapacityKw} kWp ({result.combinedInstallableAreaSqm} m² net)
               </p>
@@ -740,16 +740,16 @@ export default function CommercialWizardPage() {
       {step === 5 && (
         <div className="space-y-6">
           <div className="card p-6 space-y-5">
-            <h2 className="text-lg font-bold text-white">Step 5 — Commercial Energy Demand &amp; Battery Storage (BESS)</h2>
+            <h2 className="text-lg font-bold text-ink-text">Step 5 — Commercial Energy Demand &amp; Battery Storage (BESS)</h2>
             <div className="flex items-center gap-3 rounded-xl border border-line bg-ink-mist p-4">
               <input
                 id="bess-toggle"
                 type="checkbox"
                 checked={Boolean(form.includeBatteryStorage)}
                 onChange={(e) => updateField('includeBatteryStorage', e.target.checked)}
-                className="h-4 w-4 accent-sky-400"
+                className="h-4 w-4 accent-signal-600"
               />
-              <label htmlFor="bess-toggle" className="text-sm font-semibold text-white cursor-pointer">
+              <label htmlFor="bess-toggle" className="text-sm font-semibold text-ink-text cursor-pointer">
                 Include Commercial Battery Energy Storage (BESS) for Peak Demand Shaving &amp; ToD Arbitrage
               </label>
             </div>
@@ -781,25 +781,25 @@ export default function CommercialWizardPage() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="card p-4">
               <p className="text-xs text-ink-faint">Annual Energy Demand</p>
-              <p className="mt-1 text-xl font-extrabold text-white">{formatNumber(result.annualConsumptionKwh)} kWh</p>
+              <p className="mt-1 text-xl font-extrabold text-ink-text">{formatNumber(result.annualConsumptionKwh)} kWh</p>
               <p className="text-[11px] text-ink-muted">Est. Peak: {result.estimatedPeakDemandKva} kVA</p>
             </div>
             <div className="card p-4">
               <p className="text-xs text-ink-faint">Solar Generation (Yr 1)</p>
-              <p className="mt-1 text-xl font-extrabold text-emerald-300">{formatNumber(result.annualGenerationYear1Kwh)} kWh</p>
+              <p className="mt-1 text-xl font-extrabold text-emerald-700 dark:text-emerald-300">{formatNumber(result.annualGenerationYear1Kwh)} kWh</p>
               <p className="text-[11px] text-ink-muted">Energy Offset: {result.energyOffsetPct}%</p>
             </div>
             <div className="card p-4">
               <p className="text-xs text-ink-faint">Grid Dependence After Solar</p>
-              <p className="mt-1 text-xl font-extrabold text-sky-400">{result.gridDependenceAfterPct}%</p>
+              <p className="mt-1 text-xl font-extrabold text-signal-700 dark:text-signal-300">{result.gridDependenceAfterPct}%</p>
               <p className="text-[11px] text-ink-muted">{result.annualCo2AbatedTonnes} tCO₂/yr abated</p>
             </div>
             <div className="card p-4">
               <p className="text-xs text-ink-faint">Storage (Energy / Power)</p>
-              <p className="mt-1 text-xl font-extrabold text-white">
+              <p className="mt-1 text-xl font-extrabold text-ink-text">
                 {result.batteryStorageKwh} kWh / {result.batteryPowerKw} kW
               </p>
-              <p className="text-[11px] text-emerald-300">
+              <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
                 ToD + Demand Benefit: {formatInr(result.annualBatteryArbitrageSavingsInr)}/yr
               </p>
             </div>
@@ -811,7 +811,7 @@ export default function CommercialWizardPage() {
       {step === 6 && (
         <div className="space-y-6">
           <div className="card p-6 space-y-4">
-            <h2 className="text-lg font-bold text-white">Step 6 — Commercial Capex, Tax Shield &amp; Financial Assumptions</h2>
+            <h2 className="text-lg font-bold text-ink-text">Step 6 — Commercial Capex, Tax Shield &amp; Financial Assumptions</h2>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div>
                 <label className="label">Tariff Escalation (%/yr)</label>
@@ -826,12 +826,12 @@ export default function CommercialWizardPage() {
                 <input type="number" step="1" className="field" value={form.corporateTaxRatePct ?? 26} onChange={(e) => updateField('corporateTaxRatePct', Number(e.target.value))} />
               </div>
               <div className="flex items-end pb-2">
-                <label className="flex items-center gap-2 text-xs font-semibold text-white cursor-pointer">
+                <label className="flex items-center gap-2 text-xs font-semibold text-ink-text cursor-pointer">
                   <input
                     type="checkbox"
                     checked={Boolean(form.applyAcceleratedDepreciation)}
                     onChange={(e) => updateField('applyAcceleratedDepreciation', e.target.checked)}
-                    className="h-4 w-4 accent-emerald-400"
+                    className="h-4 w-4 accent-emerald-500"
                   />
                   Apply 40% Accelerated Depreciation
                 </label>
@@ -841,19 +841,19 @@ export default function CommercialWizardPage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-line">
               <div>
                 <p className="text-xs text-ink-faint">Equipment + EPC + BOS</p>
-                <p className="text-lg font-bold text-white">{formatInr(result.grossCapexInr)}</p>
+                <p className="text-lg font-bold text-ink-text">{formatInr(result.grossCapexInr)}</p>
               </div>
               <div>
                 <p className="text-xs text-ink-faint">Sec. 32 40% AD Tax Shield</p>
-                <p className="text-lg font-bold text-sky-400">{formatInr(result.acceleratedDepreciationShieldInr)}</p>
+                <p className="text-lg font-bold text-signal-700 dark:text-signal-300">{formatInr(result.acceleratedDepreciationShieldInr)}</p>
               </div>
               <div>
                 <p className="text-xs text-ink-faint">Net Investment</p>
-                <p className="text-lg font-bold text-emerald-300">{formatInr(result.netInvestmentInr)}</p>
+                <p className="text-lg font-bold text-emerald-700 dark:text-emerald-300">{formatInr(result.netInvestmentInr)}</p>
               </div>
               <div>
                 <p className="text-xs text-ink-faint">Payback / IRR / LCOE</p>
-                <p className="text-lg font-bold text-white">
+                <p className="text-lg font-bold text-ink-text">
                   {result.cashflowPaybackYears ?? result.simplePaybackYears} yrs • {result.irrPct ?? '—'}% IRR • ₹{result.lcoeInrPerKwh}/kWh
                 </p>
                 <p className="text-[11px] text-ink-muted">Disc. Payback: {result.discountedPaybackYears ?? '—'} yrs</p>
@@ -876,7 +876,7 @@ export default function CommercialWizardPage() {
         <div className="card p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line pb-4">
             <div>
-              <h2 className="text-lg font-bold text-white">Step 7 — Commercial Solar &amp; BOQ Report Ready</h2>
+              <h2 className="text-lg font-bold text-ink-text">Step 7 — Commercial Solar &amp; BOQ Report Ready</h2>
               <p className="text-xs text-ink-muted">
                 Review the generated engineering BOQ and save to open the full 22-section printable PDF Commercial Report.
               </p>
@@ -900,10 +900,10 @@ export default function CommercialWizardPage() {
               <tbody className="divide-y divide-line/50">
                 {result.generatedBoq.map((b, i) => (
                   <tr key={i}>
-                    <td className="py-2.5 pr-3 font-semibold text-white">{b.item}</td>
+                    <td className="py-2.5 pr-3 font-semibold text-ink-text">{b.item}</td>
                     <td className="py-2.5 pr-3 text-ink-muted">{b.specification}</td>
-                    <td className="py-2.5 pr-3 font-mono text-emerald-300">{b.quantity}</td>
-                    <td className="py-2.5 text-right font-mono text-white">{b.estimatedCostInr ? formatInr(b.estimatedCostInr) : '—'}</td>
+                    <td className="py-2.5 pr-3 font-mono text-emerald-700 dark:text-emerald-300">{b.quantity}</td>
+                    <td className="py-2.5 text-right font-mono text-ink-text">{b.estimatedCostInr ? formatInr(b.estimatedCostInr) : '—'}</td>
                   </tr>
                 ))}
               </tbody>

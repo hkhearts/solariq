@@ -58,8 +58,8 @@ export default function ProjectsPage() {
     <div className="space-y-6">
       <div className="card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-extrabold text-white flex items-center gap-2">
-            <FolderKanban className="h-5 w-5 text-emerald-400" />
+          <h1 className="text-xl font-extrabold text-ink-text flex items-center gap-2">
+            <FolderKanban className="h-5 w-5 text-signal-600 dark:text-emerald-400" />
             Saved Projects &amp; Analysis History
           </h1>
           <p className="text-xs text-ink-muted">Resume drafts, open workflows, or launch AI Analyst bound to a specific project</p>
@@ -93,7 +93,7 @@ export default function ProjectsPage() {
           <p className="text-sm text-ink-muted py-6 text-center">Loading projects...</p>
         ) : filtered.length === 0 ? (
           <div className="py-10 text-center space-y-3">
-            <p className="text-sm font-semibold text-white">No matching projects found</p>
+            <p className="text-sm font-semibold text-ink-text">No matching projects found</p>
             <p className="text-xs text-ink-muted">Start a new Residential, Commercial, or Satellite analysis.</p>
           </div>
         ) : (
@@ -113,9 +113,9 @@ export default function ProjectsPage() {
               </thead>
               <tbody className="divide-y divide-line/50">
                 {filtered.map((p) => (
-                  <tr key={p.id} className="hover:bg-white/[0.02]">
+                  <tr key={p.id} className="hover:bg-ink-mist/60 transition-colors">
                     <td className="py-3 pr-3">
-                      <p className="font-semibold text-white">{p.title}</p>
+                      <p className="font-semibold text-ink-text">{p.title}</p>
                       <p className="text-[11px] text-ink-faint">{p.customer_name || '—'} • {p.status}</p>
                     </td>
                     <td className="py-3 pr-3">
@@ -126,7 +126,7 @@ export default function ProjectsPage() {
                     <td className="py-3 pr-3 text-ink-muted">{p.location_label || '—'}</td>
                     <td className="py-3 pr-3 text-right font-mono">{formatNumber(p.system_capacity_kw, 1)} kWp</td>
                     <td className="py-3 pr-3 text-right font-mono">{formatInr(p.net_investment_inr)}</td>
-                    <td className="py-3 pr-3 text-right font-mono text-emerald-300">{formatInr(p.annual_savings_inr)}</td>
+                    <td className="py-3 pr-3 text-right font-mono text-emerald-700 dark:text-emerald-300">{formatInr(p.annual_savings_inr)}</td>
                     <td className="py-3 pr-3 text-right font-mono">{p.payback_years} yrs</td>
                     <td className="py-3 text-right">
                       <div className="inline-flex items-center gap-1.5">

@@ -66,8 +66,8 @@ export default function SchemesPage() {
       <div className="card p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h1 className="text-xl font-extrabold text-white flex items-center gap-2">
-              <Landmark className="h-5 w-5 text-emerald-400" />
+            <h1 className="text-xl font-extrabold text-ink-text flex items-center gap-2">
+              <Landmark className="h-5 w-5 text-signal-600 dark:text-emerald-400" />
               Government Solar Schemes, Subsidies &amp; Policy Directory
             </h1>
             <p className="text-xs text-ink-muted">
@@ -86,8 +86,8 @@ export default function SchemesPage() {
           <div key={c.id} className="card p-5 flex flex-col justify-between gap-3">
             <div>
               <span className="badge-sky">{c.sector}</span>
-              <h2 className="mt-2 text-sm font-bold text-white">{c.name}</h2>
-              <p className="mt-1.5 text-xs text-emerald-300 font-medium">{c.subsidyStructure}</p>
+              <h2 className="mt-2 text-sm font-bold text-ink-text">{c.name}</h2>
+              <p className="mt-1.5 text-xs text-emerald-700 dark:text-emerald-300 font-medium">{c.subsidyStructure}</p>
               <ul className="mt-3 space-y-1 text-[11px] text-ink-muted list-disc pl-4">
                 {(c.eligibility || []).map((e: string, i: number) => (
                   <li key={i}>{e}</li>
@@ -96,7 +96,7 @@ export default function SchemesPage() {
             </div>
             <div className="pt-3 border-t border-line flex items-center justify-between text-[11px]">
               <span className="text-ink-faint">Verified: {c.verifiedDate}</span>
-              <a href={c.officialUrl} target="_blank" rel="noreferrer" className="text-emerald-300 font-semibold inline-flex items-center gap-1 hover:underline">
+              <a href={c.officialUrl} target="_blank" rel="noreferrer" className="text-signal-700 dark:text-emerald-300 font-semibold inline-flex items-center gap-1 hover:underline">
                 Official Portal <ExternalLink className="h-3 w-3" />
               </a>
             </div>
@@ -107,7 +107,7 @@ export default function SchemesPage() {
       {/* State Selector + Interactive Eligibility Checker */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-4 card p-5 space-y-4">
-          <h3 className="text-sm font-bold text-white">State &amp; Eligibility Checker</h3>
+          <h3 className="text-sm font-bold text-ink-text">State &amp; Eligibility Checker</h3>
           <div>
             <label className="label">Select State / DISCOM</label>
             <select className="field" value={selectedKey} onChange={(e) => setSelectedKey(e.target.value)}>
@@ -141,13 +141,13 @@ export default function SchemesPage() {
             <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs space-y-1">
               {eligibilityResult.subsidy ? (
                 <>
-                  <p className="font-bold text-emerald-300">
+                  <p className="font-bold text-emerald-700 dark:text-emerald-300">
                     Total Verified Subsidy: {formatInr(eligibilityResult.subsidy.totalSubsidyInr)}
                   </p>
                   <p className="text-ink-text">{eligibilityResult.subsidy.reason}</p>
                 </>
               ) : (
-                <p className="font-bold text-sky-400">
+                <p className="font-bold text-signal-700 dark:text-signal-300">
                   Est. Section 32 Tax Shield: {formatInr(eligibilityResult.taxShieldInr)}
                 </p>
               )}
@@ -162,12 +162,12 @@ export default function SchemesPage() {
             <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line pb-4">
               <div>
                 <span className="badge-emerald">{selectedState.state}</span>
-                <h2 className="mt-2 text-lg font-bold text-white">{selectedState.scheme.stateSchemeName}</h2>
+                <h2 className="mt-2 text-lg font-bold text-ink-text">{selectedState.scheme.stateSchemeName}</h2>
                 <p className="text-xs text-ink-muted">{selectedState.discom}</p>
               </div>
               <div className="text-right text-xs font-mono">
-                <p className="text-white">Res: ₹{selectedState.residentialAvgKwh}/kWh • Com: ₹{selectedState.commercialAvgKwh}/kWh</p>
-                <p className="text-emerald-300">Yield: {selectedState.annualYieldPerKw} kWh/kWp/yr</p>
+                <p className="text-ink-text">Res: ₹{selectedState.residentialAvgKwh}/kWh • Com: ₹{selectedState.commercialAvgKwh}/kWh</p>
+                <p className="text-emerald-700 dark:text-emerald-300">Yield: {selectedState.annualYieldPerKw} kWh/kWp/yr</p>
               </div>
             </div>
 
@@ -175,18 +175,18 @@ export default function SchemesPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
               <div className="rounded-xl border border-line bg-ink-mist p-4 space-y-2">
-                <h4 className="font-bold text-white">Eligibility Requirements</h4>
+                <h4 className="font-bold text-ink-text">Eligibility Requirements</h4>
                 <ul className="space-y-1 text-ink-muted">
                   {selectedState.scheme.eligibilityRequirements.map((r, i) => (
                     <li key={i} className="flex items-start gap-1.5">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                       <span>{r}</span>
                     </li>
                   ))}
                 </ul>
               </div>
               <div className="rounded-xl border border-line bg-ink-mist p-4 space-y-2">
-                <h4 className="font-bold text-white">Required Documentation</h4>
+                <h4 className="font-bold text-ink-text">Required Documentation</h4>
                 <ul className="list-disc pl-4 space-y-1 text-ink-muted">
                   {selectedState.scheme.requiredDocuments.map((doc, i) => (
                     <li key={i}>{doc}</li>
@@ -196,8 +196,8 @@ export default function SchemesPage() {
             </div>
 
             <div className="rounded-xl border border-line bg-ink-mist p-4 text-xs space-y-2">
-              <h4 className="font-bold text-white">Application Process &amp; Net Metering Policy</h4>
-              <p className="text-sky-400">{selectedState.scheme.netMeteringPolicy}</p>
+              <h4 className="font-bold text-ink-text">Application Process &amp; Net Metering Policy</h4>
+              <p className="text-signal-700 dark:text-signal-300">{selectedState.scheme.netMeteringPolicy}</p>
               <ol className="list-decimal pl-4 space-y-1 text-ink-muted">
                 {selectedState.scheme.applicationProcess.map((step, i) => (
                   <li key={i}>{step}</li>

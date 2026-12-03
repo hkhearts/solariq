@@ -16,6 +16,7 @@ import {
 } from 'recharts';
 import type { ProjectionYearRow } from '@shared/solarEngine';
 import { formatInr } from '@/lib/api';
+import { useTheme } from '@/context/ThemeContext';
 
 interface ProjectionChartsProps {
   projections: ProjectionYearRow[];
@@ -25,14 +26,6 @@ interface ProjectionChartsProps {
   subsidyLabel?: string;
 }
 
-const CHART_TOOLTIP_STYLE = {
-  backgroundColor: '#0b1713',
-  borderColor: '#20342c',
-  borderRadius: '8px',
-  fontSize: '12px',
-  color: '#edf6f1',
-};
-
 export function ProjectionCharts({
   projections,
   grossCostInr,
@@ -40,10 +33,24 @@ export function ProjectionCharts({
   netInvestmentInr,
   subsidyLabel = 'Verified Subsidy / Tax Shield',
 }: ProjectionChartsProps) {
+  const { isDark } = useTheme();
+  const gridColor = isDark ? '#263349' : '#E2E8F0';
+  const axisColor = isDark ? '#94A3B8' : '#64748B';
+  const tooltipStyle = {
+    backgroundColor: isDark ? '#111827' : '#FFFFFF',
+    borderColor: isDark ? '#263349' : '#E2E8F0',
+    borderRadius: '8px',
+    fontSize: '12px',
+    color: isDark ? '#F8FAFC' : '#172033',
+    boxShadow: '0 8px 24px -8px rgba(15, 23, 42, 0.16)',
+  };
+  const emeraldHex = isDark ? '#10B981' : '#059669';
+  const blueHex = isDark ? '#3B82F6' : '#2563EB';
+
   const capexData = [
-    { name: 'Net Investment', value: Math.max(0, netInvestmentInr), color: '#34D3A2' },
+    { name: 'Net Investment', value: Math.max(0, netInvestmentInr), color: emeraldHex },
     ...(subsidyOrTaxShieldInr > 0
-      ? [{ name: subsidyLabel, value: subsidyOrTaxShieldInr, color: '#0EA5E9' }]
+      ? [{ name: subsidyLabel, value: subsidyOrTaxShieldInr, color: blueHex }]
       : []),
   ];
 
@@ -52,7 +59,7 @@ export function ProjectionCharts({
       {/* 1. Cumulative Net Cash Flow & Payback Curve */}
       <div className="card p-5">
         <div className="mb-4">
-          <h4 className="text-sm font-bold text-white">Cumulative Net Cash Flow & Payback</h4>
+          <h4 className="text-sm font-bold text-ink-text">Cumulative Net Cash Flow & Payback</h4>
           <p className="text-xs text-ink-muted">
             Net cumulative savings after subtracting Net Investment ({formatInr(netInvestmentInr)})
           </p>
@@ -62,27 +69,27 @@ export function ProjectionCharts({
             <AreaChart data={projections}>
               <defs>
                 <linearGradient id="cashflowGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#34D3A2" stopOpacity={0.35} />
-                  <stop offset="95%" stopColor="#34D3A2" stopOpacity={0.02} />
+                  <stop offset="5%" stopColor={emeraldHex} stopOpacity={0.32} />
+                  <stop offset="95%" stopColor={emeraldHex} stopOpacity={0.02} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#20342c" />
-              <XAxis dataKey="year" stroke="#71857a" fontSize={11} tickFormatter={(v) => `Y${v}`} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
+              <XAxis dataKey="year" stroke={axisColor} fontSize={11} tickFormatter={(v) => `Y${v}`} />
               <YAxis
-                stroke="#71857a"
+                stroke={axisColor}
                 fontSize={11}
                 tickFormatter={(v) => `₹${(Number(v) / 100000).toFixed(1)}L`}
               />
               <Tooltip
-                contentStyle={CHART_TOOLTIP_STYLE}
+                contentStyle={tooltipStyle}
                 formatter={(value: number) => [formatInr(value), 'Cumulative Net Cash Flow']}
                 labelFormatter={(label) => `Year ${label}`}
               />
-              <ReferenceLine y={0} stroke="#f59e0b" strokeDasharray="4 4" label={{ value: 'Break-Even', fill: '#f59e0b', fontSize: 10 }} />
+              <ReferenceLine y={0} stroke="#D97706" strokeDasharray="4 4" label={{ value: 'Break-Even', fill: '#D97706', fontSize: 10 }} />
               <Area
                 type="monotone"
                 dataKey="cumulativeNetCashFlowInr"
-                stroke="#34D3A2"
+                stroke={emeraldHex}
                 strokeWidth={2}
                 fill="url(#cashflowGrad)"
               />
@@ -94,27 +101,27 @@ export function ProjectionCharts({
       {/* 2. Annual Net Savings vs O&M Cost */}
       <div className="card p-5">
         <div className="mb-4">
-          <h4 className="text-sm font-bold text-white">Annual Net Savings vs O&amp;M Cost</h4>
+          <h4 className="text-sm font-bold text-ink-text">Annual Net Savings vs O&amp;M Cost</h4>
           <p className="text-xs text-ink-muted">Compounded tariff escalation minus annual maintenance</p>
         </div>
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={projections}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#20342c" />
-              <XAxis dataKey="year" stroke="#71857a" fontSize={11} tickFormatter={(v) => `Y${v}`} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
+              <XAxis dataKey="year" stroke={axisColor} fontSize={11} tickFormatter={(v) => `Y${v}`} />
               <YAxis
-                stroke="#71857a"
+                stroke={axisColor}
                 fontSize={11}
                 tickFormatter={(v) => `₹${Math.round(Number(v) / 1000)}k`}
               />
               <Tooltip
-                contentStyle={CHART_TOOLTIP_STYLE}
+                contentStyle={tooltipStyle}
                 formatter={(value: number, name: string) => [formatInr(value), name]}
                 labelFormatter={(label) => `Year ${label}`}
               />
               <Legend wrapperStyle={{ fontSize: '11px' }} />
-              <Bar dataKey="annualNetSavingsInr" name="Annual Net Savings" fill="#0FA97A" radius={[3, 3, 0, 0]} />
-              <Bar dataKey="maintenanceCostInr" name="O&M Cost" fill="#4C8DF6" radius={[3, 3, 0, 0]} />
+              <Bar dataKey="annualNetSavingsInr" name="Annual Net Savings" fill={emeraldHex} radius={[3, 3, 0, 0]} />
+              <Bar dataKey="maintenanceCostInr" name="O&M Cost" fill={blueHex} radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -123,25 +130,25 @@ export function ProjectionCharts({
       {/* 3. Annual Solar Generation Curve (kWh) */}
       <div className="card p-5">
         <div className="mb-4">
-          <h4 className="text-sm font-bold text-white">Annual Energy Generation (kWh)</h4>
+          <h4 className="text-sm font-bold text-ink-text">Annual Energy Generation (kWh)</h4>
           <p className="text-xs text-ink-muted">Includes annual PV module degradation modeling</p>
         </div>
         <div className="h-60">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={projections}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#20342c" />
-              <XAxis dataKey="year" stroke="#71857a" fontSize={11} tickFormatter={(v) => `Y${v}`} />
-              <YAxis stroke="#71857a" fontSize={11} />
+              <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
+              <XAxis dataKey="year" stroke={axisColor} fontSize={11} tickFormatter={(v) => `Y${v}`} />
+              <YAxis stroke={axisColor} fontSize={11} />
               <Tooltip
-                contentStyle={CHART_TOOLTIP_STYLE}
+                contentStyle={tooltipStyle}
                 formatter={(value: number) => [`${value.toLocaleString('en-IN')} kWh`, 'Generation']}
                 labelFormatter={(label) => `Year ${label}`}
               />
               <Area
                 type="monotone"
                 dataKey="generationKwh"
-                stroke="#0EA5E9"
-                fill="#0EA5E9"
+                stroke={blueHex}
+                fill={blueHex}
                 fillOpacity={0.18}
                 strokeWidth={2}
               />
@@ -153,7 +160,7 @@ export function ProjectionCharts({
       {/* 4. Installation Capex Breakdown */}
       <div className="card p-5">
         <div className="mb-4">
-          <h4 className="text-sm font-bold text-white">Installation Cost &amp; Incentive Split</h4>
+          <h4 className="text-sm font-bold text-ink-text">Installation Cost &amp; Incentive Split</h4>
           <p className="text-xs text-ink-muted">Gross Capex: {formatInr(grossCostInr)}</p>
         </div>
         <div className="h-60 flex flex-col sm:flex-row items-center gap-4">
@@ -173,7 +180,7 @@ export function ProjectionCharts({
                   ))}
                 </Pie>
                 <Tooltip
-                  contentStyle={CHART_TOOLTIP_STYLE}
+                  contentStyle={tooltipStyle}
                   formatter={(value: number) => formatInr(value)}
                 />
               </PieChart>
@@ -182,15 +189,15 @@ export function ProjectionCharts({
           <div className="w-full sm:w-1/2 space-y-2 text-xs">
             <div className="rounded-lg border border-line bg-ink-mist p-3">
               <p className="text-ink-faint">Gross Capex</p>
-              <p className="text-sm font-bold text-white">{formatInr(grossCostInr)}</p>
+              <p className="text-sm font-bold text-ink-text">{formatInr(grossCostInr)}</p>
             </div>
-            <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-3">
-              <p className="text-sky-400">{subsidyLabel}</p>
-              <p className="text-sm font-bold text-white">{formatInr(subsidyOrTaxShieldInr)}</p>
+            <div className="rounded-lg border border-signal-600/30 bg-signal-600/10 p-3">
+              <p className="text-signal-700 dark:text-signal-300">{subsidyLabel}</p>
+              <p className="text-sm font-bold text-ink-text">{formatInr(subsidyOrTaxShieldInr)}</p>
             </div>
             <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3">
-              <p className="text-emerald-300">Net Investment</p>
-              <p className="text-sm font-bold text-white">{formatInr(netInvestmentInr)}</p>
+              <p className="text-emerald-700 dark:text-emerald-300">Net Investment</p>
+              <p className="text-sm font-bold text-ink-text">{formatInr(netInvestmentInr)}</p>
             </div>
           </div>
         </div>
