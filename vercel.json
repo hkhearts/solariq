@@ -18,7 +18,12 @@
       "root": "backend",
       "framework": "express",
       "entrypoint": "src/app.ts",
-      "installCommand": "npm install"
+      "installCommand": "npm install",
+      "functions": {
+        "src/app.ts": {
+          "includeFiles": "node_modules/tesseract.js-core/*.wasm"
+        }
+      }
     }
   },
   "rewrites": [
