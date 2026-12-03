@@ -21,7 +21,7 @@
       "installCommand": "npm install",
       "functions": {
         "src/app.ts": {
-          "includeFiles": "node_modules/tesseract.js-core/*.wasm"
+          "includeFiles": "node_modules/tesseract.js*/**"
         }
       }
     }

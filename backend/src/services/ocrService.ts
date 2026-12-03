@@ -188,20 +188,12 @@ async function preprocessImageForOcr(
   }
 }
 
-function ensureWritableTesseractRuntime(): {
-  runtimeDir: string;
+function resolveTesseractPaths(): {
+  workerPath: string | undefined;
   langDir: string | undefined;
-  nodePath: string;
+  workerCodePath: string | undefined;
 } {
-  const tessPkgDir = path.dirname(require.resolve('tesseract.js/package.json'));
-  const corePkgDir = path.dirname(require.resolve('tesseract.js-core/package.json'));
   const engData = require('@tesseract.js-data/eng') as { langPath: string };
-
-  const candidateCoreDirs = [
-    corePkgDir,
-    path.join(process.cwd(), 'node_modules', 'tesseract.js-core'),
-    path.join(process.cwd(), 'backend', 'node_modules', 'tesseract.js-core'),
-  ];
   const candidateLangDirs = [
     engData.langPath,
     path.join(process.cwd(), 'node_modules', '@tesseract.js-data', 'eng', '4.0.0'),
@@ -209,39 +201,50 @@ function ensureWritableTesseractRuntime(): {
   ];
   const langDir = candidateLangDirs.find((d) => fs.existsSync(path.join(d, 'eng.traineddata.gz')));
 
-  const candidateNodeModules = [
-    path.resolve(tessPkgDir, '..'),
-    path.join(process.cwd(), 'node_modules'),
-    path.join(process.cwd(), 'backend', 'node_modules'),
-  ].filter((d) => fs.existsSync(d));
+  // Build an isolated /tmp worker + core directory ONLY if bundled core `.js` and `.wasm` are split
+  const corePkgDir = path.dirname(require.resolve('tesseract.js-core/package.json'));
+  const hasCoLocatedWasm = fs.existsSync(path.join(corePkgDir, 'tesseract-core-simd-lstm.wasm'));
+  const origWorkerScript = require.resolve('tesseract.js/src/worker-script/node/index.js');
 
-  const runtimeDir = path.join(os.tmpdir(), 'solariq-tess-runtime');
-  const rtNm = path.join(runtimeDir, 'node_modules');
-  const rtTess = path.join(rtNm, 'tesseract.js');
+  if (hasCoLocatedWasm) {
+    return { workerPath: origWorkerScript, langDir, workerCodePath: undefined };
+  }
+
+  // Fallback for serverless bundles where `.wasm` landed in root `node_modules/tesseract.js-core`
+  const runtimeRoot = path.join(os.tmpdir(), 'solariq-tess-worker');
+  const rtNm = path.join(runtimeRoot, 'node_modules');
   const rtCore = path.join(rtNm, 'tesseract.js-core');
+  const rtTess = path.join(rtNm, 'tesseract.js');
+  const candidateCoreDirs = [
+    corePkgDir,
+    path.join(process.cwd(), 'node_modules', 'tesseract.js-core'),
+    path.join(process.cwd(), 'backend', 'node_modules', 'tesseract.js-core'),
+  ];
+  const origTessRoot = path.resolve(path.dirname(require.resolve('tesseract.js/package.json')));
 
   if (!fs.existsSync(path.join(rtCore, 'tesseract-core-simd-lstm.wasm'))) {
     fs.mkdirSync(rtCore, { recursive: true });
-    if (!fs.existsSync(path.join(rtTess, 'package.json'))) {
-      fs.cpSync(tessPkgDir, rtTess, { recursive: true, force: true });
-    }
     for (const dir of new Set(candidateCoreDirs)) {
       if (!fs.existsSync(dir)) continue;
       for (const entry of fs.readdirSync(dir)) {
         if (entry.endsWith('.js') || entry.endsWith('.wasm') || entry.endsWith('.json')) {
           const dst = path.join(rtCore, entry);
-          if (!fs.existsSync(dst)) {
-            fs.copyFileSync(path.join(dir, entry), dst);
-          }
+          if (!fs.existsSync(dst)) fs.copyFileSync(path.join(dir, entry), dst);
         }
       }
     }
   }
+  if (!fs.existsSync(path.join(rtTess, 'src', 'worker-script', 'node', 'index.js'))) {
+    if (fs.existsSync(path.join(origTessRoot, 'src'))) {
+      fs.cpSync(path.join(origTessRoot, 'src'), path.join(rtTess, 'src'), { recursive: true, force: true });
+    }
+  }
 
+  const copiedWorker = path.join(rtTess, 'src', 'worker-script', 'node', 'index.js');
   return {
-    runtimeDir,
+    workerPath: fs.existsSync(copiedWorker) ? copiedWorker : origWorkerScript,
     langDir,
-    nodePath: Array.from(new Set(candidateNodeModules)).join(path.delimiter),
+    workerCodePath: rtNm,
   };
 }
 
@@ -249,61 +252,108 @@ async function runTesseractWithTimeout(
   imageBuffer: Buffer,
   timeoutMs = 25000,
 ): Promise<{ text: string; confidence: number }> {
-  const { runtimeDir, langDir, nodePath } = ensureWritableTesseractRuntime();
-  const tmpImg = path.join(
-    os.tmpdir(),
-    `solariq_ocr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.png`,
-  );
-  fs.writeFileSync(tmpImg, imageBuffer);
+  const { workerPath, langDir } = resolveTesseractPaths();
+  const runningUnderTsx = process.execArgv.some((arg) => arg.includes('tsx'));
+
+  if (runningUnderTsx) {
+    const tmpImg = path.join(
+      os.tmpdir(),
+      `solariq_ocr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.png`,
+    );
+    fs.writeFileSync(tmpImg, imageBuffer);
+    try {
+      const script = `
+        const Tesseract = require('tesseract.js');
+        const os = require('os');
+        (async () => {
+          const langDir = process.argv[2] || '';
+          const w = await Tesseract.createWorker('eng', 1, langDir ? {
+            langPath: langDir,
+            cachePath: langDir,
+            cacheMethod: 'readOnly',
+            gzip: true,
+          } : { cachePath: os.tmpdir() });
+          try {
+            const ret = await w.recognize(process.argv[1]);
+            process.stdout.write(JSON.stringify({
+              text: ret.data?.text || '',
+              confidence: Math.round(Number(ret.data?.confidence || 0))
+            }));
+          } finally {
+            await w.terminate();
+          }
+        })().catch(e => { process.stderr.write(String(e?.message || e)); process.exit(1); });
+      `;
+      const stdout = await new Promise<string>((resolve, reject) => {
+        execFile(
+          process.execPath,
+          ['-e', script, tmpImg, langDir || ''],
+          {
+            cwd: path.resolve(path.dirname(require.resolve('tesseract.js/package.json')), '..'),
+            timeout: timeoutMs,
+            maxBuffer: 2 * 1024 * 1024,
+          },
+          (err, out, stderr) => {
+            if (err) {
+              reject(new Error(stderr?.trim() || err.message));
+              return;
+            }
+            resolve(out);
+          },
+        );
+      });
+      return JSON.parse(stdout) as { text: string; confidence: number };
+    } finally {
+      try { fs.unlinkSync(tmpImg); } catch { /* ignore */ }
+    }
+  }
+
+  const Tesseract = require('tesseract.js') as typeof import('tesseract.js');
+  let worker: import('tesseract.js').Worker | null = null;
+  let timer: NodeJS.Timeout | undefined;
+
+  const execPromise = (async () => {
+    worker = await Tesseract.createWorker('eng', 1, {
+      ...(langDir
+        ? {
+            langPath: langDir,
+            cachePath: langDir,
+            cacheMethod: 'readOnly',
+            gzip: true,
+          }
+        : { cachePath: os.tmpdir() }),
+      ...(workerPath && fs.existsSync(workerPath) ? { workerPath } : {}),
+      errorHandler: () => {
+        // captured cleanly via promise rejection
+      },
+      logger: () => {
+        // quiet in logs
+      },
+    });
+    const result = await worker.recognize(imageBuffer);
+    return {
+      text: result.data?.text || '',
+      confidence: Math.round(Number(result.data?.confidence || 0)),
+    };
+  })();
+
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`OCR processing exceeded ${Math.round(timeoutMs / 1000)}s limit`));
+    }, timeoutMs);
+  });
 
   try {
-    const script = `
-      const Tesseract = require('tesseract.js');
-      const os = require('os');
-      (async () => {
-        const langDir = process.argv[2] || '';
-        const w = await Tesseract.createWorker('eng', 1, langDir ? {
-          langPath: langDir,
-          cachePath: langDir,
-          cacheMethod: 'readOnly',
-          gzip: true,
-        } : { cachePath: os.tmpdir() });
-        try {
-          const ret = await w.recognize(process.argv[1]);
-          process.stdout.write(JSON.stringify({
-            text: ret.data?.text || '',
-            confidence: Math.round(Number(ret.data?.confidence || 0))
-          }));
-        } finally {
-          await w.terminate();
-        }
-      })().catch(e => { process.stderr.write(String(e?.stack || e?.message || e)); process.exit(1); });
-    `;
-    const stdout = await new Promise<string>((resolve, reject) => {
-      execFile(
-        process.execPath,
-        ['-e', script, tmpImg, langDir || ''],
-        {
-          cwd: runtimeDir,
-          env: {
-            ...process.env,
-            NODE_PATH: nodePath,
-          },
-          timeout: timeoutMs,
-          maxBuffer: 2 * 1024 * 1024,
-        },
-        (err, out, stderr) => {
-          if (err) {
-            reject(new Error(stderr?.trim() || err.message));
-            return;
-          }
-          resolve(out);
-        },
-      );
-    });
-    return JSON.parse(stdout) as { text: string; confidence: number };
+    return await Promise.race([execPromise, timeoutPromise]);
   } finally {
-    try { fs.unlinkSync(tmpImg); } catch { /* ignore */ }
+    if (timer) clearTimeout(timer);
+    if (worker) {
+      try {
+        await (worker as import('tesseract.js').Worker).terminate();
+      } catch {
+        // ignore termination cleanup error
+      }
+    }
   }
 }
 
