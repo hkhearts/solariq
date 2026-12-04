@@ -71,7 +71,7 @@ function buildComputedResult(moduleType: 'residential' | 'commercial' | 'satelli
   };
 }
 
-function buildUnifiedReportPayload(params: {
+export function buildUnifiedReportPayload(params: {
   reportNumber: string;
   moduleType: 'residential' | 'commercial' | 'satellite';
   title: string;

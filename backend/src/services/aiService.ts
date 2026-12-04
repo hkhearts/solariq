@@ -1,6 +1,6 @@
 import { config } from '../config.js';
 import { getDb } from '../db/index.js';
-import { DISCOM_TARIFFS } from '../../../shared/solarEngine.js';
+import { DISCOM_TARIFFS, PANEL_TECHNOLOGIES, calculateResidentialSolar } from '../../../shared/solarEngine.js';
 import type { AuthUser } from '../middleware/auth.js';
 
 interface ProjectRow {
@@ -319,6 +319,53 @@ function buildDeterministicReply(
 Ask me specifically about **ROI & payback**, **20-year projection**, **BOQ equipment**, **rooftop/space sizing**, or **government subsidies** for this project.`;
   }
 
+  // Quick bill / kW sizing estimator from question text (works seamlessly in multi-turn follow-ups)
+  const kwMatch = q.match(/(\d+(?:\.\d+)?)\s*(?:kw|kwp)\b/i);
+  const billMatch = q.match(/(?:bill|rs\.?|inr|₹)\s*(\d{3,6})/i) || q.match(/(\d{3,6})\s*(?:rs|inr|rupees|\/mo|per\s*month)\b/i);
+  const unitsMatch = q.match(/(\d{2,5})\s*(?:units?|kwh)\b/i);
+  if (!project && (kwMatch || billMatch || unitsMatch)) {
+    const stateKey = ctx.userProfile.stateDiscom || 'karnataka-bescom';
+    const discom = DISCOM_TARIFFS[stateKey] || DISCOM_TARIFFS['karnataka-bescom'];
+    const customKw = kwMatch ? Number(kwMatch[1]) : undefined;
+    const monthlyBill = billMatch ? Number(billMatch[1]) : undefined;
+    const monthlyUnits = unitsMatch ? Number(unitsMatch[1]) : monthlyBill ? Math.round(monthlyBill / discom.residentialAvgKwh) : (customKw ? Math.round(customKw * 120) : 350);
+    const est = calculateResidentialSolar({
+      customerName: ctx.userProfile.name,
+      email: 'chat@solariq.local',
+      discomKey: stateKey,
+      city: ctx.userProfile.city || 'Bengaluru',
+      propertyType: 'independent-house',
+      connectionType: 'single-phase',
+      monthlyUnitsKwh: monthlyUnits || 350,
+      monthlyBillInr: monthlyBill ?? Math.round((monthlyUnits || 350) * discom.residentialAvgKwh),
+      tariffPerKwh: discom.residentialAvgKwh,
+      rooftopAreaSqm: customKw ? Math.max(50, Math.round(customKw * 12)) : 75,
+      usableRooftopAreaSqm: customKw ? Math.max(40, Math.round(customKw * 10)) : 60,
+      roofType: 'rcc',
+      shadingCondition: 'minimal',
+      panelTechId: 'rigid-topcon',
+      isGridConnected: true,
+      subsidyEligibilityConfirmed: true,
+      customSystemSizeKw: customKw,
+    });
+    return `${headerNotice}**Quick Solar & Bill Calculation (${discom.state} — ${discom.discom}):**
+- **Estimated System Size:** ${est.recommendedSystemSizeKw} kWp (${est.panelCount} × ${est.panelTech.wattageWp}Wp TOPCon panels, ~${est.requiredPanelAreaSqm} m² roof needed)
+- **Monthly / Yr-1 Generation:** ~${est.monthlyGenerationAvgKwh} kWh/mo (${est.annualGenerationYear1Kwh.toLocaleString('en-IN')} kWh/yr)
+- **Gross Capex:** ${fmtInr(est.grossInstallationCostInr)} | **PM Surya Ghar Subsidy:** ${fmtInr(est.subsidy.totalSubsidyInr)}
+- **Net Investment:** ${fmtInr(est.netInstallationCostInr)}
+- **Year-1 Net Savings:** ${fmtInr(est.year1NetSavingsInr)}/yr | **Payback:** ${est.simplePaybackYears} yrs | **20-Yr Net Savings:** ${fmtInr(est.lifetimeNetSavingsInr)}`;
+  }
+
+  // Panel technology / BESS / O&M comparison
+  if (/panel|topcon|mono|cigs|battery|bess|degrad|warranty|lifespan|o&m|maintenance/i.test(q) && !project) {
+    const techs = Object.values(PANEL_TECHNOLOGIES)
+      .map((t) => `- **${t.name}**: ${t.wattageWp}Wp • ${t.efficiencyPct}% eff. • ~${t.areaPerKwSqm} m²/kWp • ₹${t.defaultCostPerKwInr.toLocaleString('en-IN')}/kW`)
+      .join('\n');
+    return `${headerNotice}**Virya CleanTech PV Technology & Lifecycle Reference:**
+${techs}
+- **Standard Assumptions:** 0.7%/yr PV degradation, 25-year panel performance warranty, 10-year inverter lifecycle, ₹650–₹800/kW/yr O&M baseline.`;
+  }
+
   // Portfolio-level response when no specific project is selected
   if (ctx.portfolioSummary.totalProjects > 0) {
     const list = ctx.portfolioSummary.projects
@@ -328,7 +375,7 @@ Ask me specifically about **ROI & payback**, **20-year projection**, **BOQ equip
           `- **${p.title}** (${p.moduleType}): ${p.capacityKw} kWp • Net Savings ${fmtInr(p.annualSavingsInr)}/yr • Payback ${p.paybackYears} yrs`,
       )
       .join('\n');
-    return `${headerNotice}You have **${ctx.portfolioSummary.totalProjects} saved analysis project(s)** in Solariq:\n${list}\n\nSelect a project from the **Context Project** dropdown above to ask deep questions about its BOQ, rooftop dimensions, 20-year cashflows, or subsidy eligibility.`;
+    return `${headerNotice}You have **${ctx.portfolioSummary.totalProjects} saved analysis project(s)** in Solariq:\n${list}\n\nYou can select any project from the **Context Project** dropdown above, or ask me directly like _"Calculate 5 kW solar for a ₹4500 monthly bill"_ or _"Compare TOPCon vs Mono-PERC panels"_.`;
   }
 
   return `${headerNotice}You do not have any saved solar analyses yet. Run a **Residential Solar ROI**, **Commercial & BOQ Analysis**, or **Satellite Solar Intelligence** workflow first, or ask me about **PM Surya Ghar subsidies**, **Commercial 40% Accelerated Depreciation**, **DISCOM tariffs across 15 Indian states**, or **panel sizing formulas**.`;

@@ -158,10 +158,11 @@ chatRouter.post('/conversations/:id/messages', async (req, res, next) => {
       ]);
     }
 
-    const historyRows = await db.query<{ role: 'user' | 'assistant'; content: string }>(
-      `SELECT role, content FROM chat_messages WHERE conversation_id = $1 ORDER BY created_at ASC LIMIT 20`,
+    const historyDesc = await db.query<{ role: 'user' | 'assistant'; content: string }>(
+      `SELECT role, content FROM chat_messages WHERE conversation_id = $1 ORDER BY created_at DESC LIMIT 20`,
       [conv.id],
     );
+    const historyRows = historyDesc.reverse();
 
     const nowUser = new Date().toISOString();
     const userMsgId = newId('msg');

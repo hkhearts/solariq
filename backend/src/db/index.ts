@@ -7,6 +7,7 @@ import { neon } from '@neondatabase/serverless';
 import pg from 'pg';
 import { config } from '../config.js';
 import { SCHEMA_SQL } from './schemaSql.js';
+import { seed50AssetsAndProjects } from './seed50DemoData.js';
 
 const require = createRequire(import.meta.url);
 
@@ -138,6 +139,7 @@ export async function getDb(): Promise<DbAdapter> {
       await seedDefaultAgingRules(adapter);
       await seedDefaultSystemSettings(adapter);
       await seedDemoSuperAdminUsersAndPortfolio(adapter);
+      await seed50AssetsAndProjects(adapter);
 
       dbInstance = adapter;
       return adapter;

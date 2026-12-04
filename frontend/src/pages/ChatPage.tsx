@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
+  AlertTriangle,
   Bot,
   FolderKanban,
   MessageSquarePlus,
@@ -82,10 +83,12 @@ export default function ChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
   const [attachmentSummary, setAttachmentSummary] = useState<string | null>(null);
   const [attachmentName, setAttachmentName] = useState<string | null>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
+  const skipNextFetchConvRef = useRef<string | null>(null);
 
   const loadSidebar = async () => {
     const [statusResp, convResp, projResp] = await Promise.all([
@@ -110,12 +113,19 @@ export default function ChatPage() {
       setMessages([]);
       return;
     }
+    if (skipNextFetchConvRef.current === activeConvId) {
+      skipNextFetchConvRef.current = null;
+      return;
+    }
+    setChatError(null);
     apiRequest<{ conversation: Conversation; messages: ChatMessage[] }>(`/chat/conversations/${activeConvId}/messages`)
       .then((res) => {
         setMessages(res.messages);
         setBoundProjectId(res.conversation.bound_project_id || '');
       })
-      .catch(() => {});
+      .catch((err) => {
+        setChatError((err as Error).message || 'Failed to load conversation messages.');
+      });
   }, [activeConvId]);
 
   useEffect(() => {
@@ -176,7 +186,18 @@ export default function ChatPage() {
     const text = (quickPrompt ?? input).trim();
     if (!text || sending) return;
 
+    setChatError(null);
     setSending(true);
+    const tempId = `temp_${Date.now()}`;
+    const optimisticUser: ChatMessage = {
+      id: tempId,
+      role: 'user',
+      content: text,
+      created_at: new Date().toISOString(),
+    };
+    setMessages((prev) => [...prev, optimisticUser]);
+    if (!quickPrompt) setInput('');
+
     try {
       let targetConvId = activeConvId;
       if (!targetConvId) {
@@ -188,11 +209,10 @@ export default function ChatPage() {
           }),
         });
         targetConvId = created.conversation.id;
+        skipNextFetchConvRef.current = targetConvId;
         setActiveConvId(targetConvId);
         setConversations((prev) => [created.conversation, ...prev]);
       }
-
-      if (!quickPrompt) setInput('');
 
       const resp = await apiRequest<{
         userMessage: ChatMessage;
@@ -207,12 +227,20 @@ export default function ChatPage() {
         }),
       });
 
-      setMessages((prev) => [...prev, resp.userMessage, resp.assistantMessage]);
+      setMessages((prev) => [
+        ...prev.filter((m) => m.id !== tempId),
+        resp.userMessage,
+        resp.assistantMessage,
+      ]);
       setAttachmentSummary(null);
       setAttachmentName(null);
       setConversations((prev) =>
         prev.map((c) => (c.id === targetConvId ? { ...c, title: resp.title, updated_at: new Date().toISOString() } : c)),
       );
+    } catch (err) {
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      if (!quickPrompt) setInput(text);
+      setChatError((err as Error).message || 'Failed to get AI response. Please try again.');
     } finally {
       setSending(false);
     }
@@ -364,6 +392,22 @@ export default function ChatPage() {
               )}
             </div>
           ))}
+          {sending && (
+            <div className="flex gap-3 justify-start">
+              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                <Bot className="h-4 w-4 animate-pulse" />
+              </div>
+              <div className="rounded-xl border border-line bg-ink-mist px-4 py-3 text-xs text-ink-muted">
+                Analyzing your solar project &amp; engineering parameters...
+              </div>
+            </div>
+          )}
+          {chatError && (
+            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>{chatError}</span>
+            </div>
+          )}
           <div ref={bottomRef} />
         </div>
 
