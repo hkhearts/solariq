@@ -128,6 +128,7 @@ export async function getDb(): Promise<DbAdapter> {
       // Safe additive column migrations for pre-existing local/prod databases
       await ensureColumn(adapter, 'users', 'is_active', 'INTEGER NOT NULL DEFAULT 1');
       await ensureColumn(adapter, 'users', 'last_login_at', 'TEXT');
+      await ensureColumn(adapter, 'chat_conversations', 'context_json', "TEXT NOT NULL DEFAULT '{}'");
       await ensureColumn(adapter, 'uploaded_documents', 'asset_id', 'TEXT');
       await ensureColumn(adapter, 'uploaded_documents', 'file_data_b64', "TEXT DEFAULT ''");
       await ensureColumn(adapter, 'uploaded_documents', 'confidence_score', 'REAL DEFAULT 0');

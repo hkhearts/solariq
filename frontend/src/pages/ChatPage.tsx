@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   Bot,
+  Eraser,
   FolderKanban,
   MessageSquarePlus,
   Paperclip,
@@ -51,23 +52,65 @@ function renderInlineFormatting(text: string): React.ReactNode[] {
 
 function FormattedChatText({ content }: { content: string }) {
   const lines = content.split('\n');
-  return (
-    <div className="space-y-1.5">
-      {lines.map((line, i) => {
-        const trimmed = line.trim();
-        if (!trimmed) return <div key={i} className="h-1" />;
-        if (trimmed.startsWith('- ')) {
-          return (
-            <div key={i} className="flex items-start gap-2 pl-1">
-              <span className="text-emerald-400 mt-0.5">•</span>
-              <span>{renderInlineFormatting(trimmed.slice(2))}</span>
-            </div>
-          );
-        }
-        return <p key={i}>{renderInlineFormatting(trimmed)}</p>;
-      })}
-    </div>
-  );
+  const blocks: React.ReactNode[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const trimmed = lines[i].trim();
+    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+      const tableLines: string[] = [];
+      while (i < lines.length && lines[i].trim().startsWith('|') && lines[i].trim().endsWith('|')) {
+        tableLines.push(lines[i].trim());
+        i += 1;
+      }
+      const parsedRows = tableLines
+        .filter((l) => !/^\|[\s:-]+\|$/.test(l.replace(/\|/g, '|').replace(/[^|\s:-]/g, '')))
+        .filter((l) => !/^[\s|:-]+$/.test(l))
+        .map((l) => l.slice(1, -1).split('|').map((c) => c.trim()));
+      if (parsedRows.length > 0) {
+        const [header, ...bodyRows] = parsedRows;
+        blocks.push(
+          <div key={`tbl_${i}`} className="overflow-x-auto my-2 rounded-lg border border-line">
+            <table className="w-full text-left text-[11px]">
+              <thead className="bg-ink-surface border-b border-line text-ink-faint">
+                <tr>
+                  {header.map((h, idx) => (
+                    <th key={idx} className="px-2.5 py-1.5 font-semibold">{renderInlineFormatting(h)}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line/50">
+                {bodyRows.map((row, rIdx) => (
+                  <tr key={rIdx}>
+                    {row.map((cell, cIdx) => (
+                      <td key={cIdx} className="px-2.5 py-1.5 text-ink-text">{renderInlineFormatting(cell)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>,
+        );
+        continue;
+      }
+    }
+
+    if (!trimmed) {
+      blocks.push(<div key={i} className="h-1" />);
+    } else if (trimmed.startsWith('- ')) {
+      blocks.push(
+        <div key={i} className="flex items-start gap-2 pl-1">
+          <span className="text-emerald-600 dark:text-emerald-400 mt-0.5">•</span>
+          <span>{renderInlineFormatting(trimmed.slice(2))}</span>
+        </div>,
+      );
+    } else {
+      blocks.push(<p key={i}>{renderInlineFormatting(trimmed)}</p>);
+    }
+    i += 1;
+  }
+
+  return <div className="space-y-1.5">{blocks}</div>;
 }
 
 export default function ChatPage() {
@@ -163,6 +206,17 @@ export default function ChatPage() {
     }
   };
 
+  const handleClearConversation = async () => {
+    if (!activeConvId || sending) return;
+    setChatError(null);
+    try {
+      await apiRequest(`/chat/conversations/${activeConvId}/messages`, { method: 'DELETE' });
+      setMessages([]);
+    } catch (err) {
+      setChatError((err as Error).message || 'Failed to clear conversation.');
+    }
+  };
+
   const handleAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -223,6 +277,7 @@ export default function ChatPage() {
         body: JSON.stringify({
           content: text,
           boundProjectId: boundProjectId || null,
+          clientHour: new Date().getHours(),
           attachmentSummary: attachmentSummary || undefined,
         }),
       });
@@ -316,21 +371,32 @@ export default function ChatPage() {
             <span className="text-sm font-bold text-ink-text">Solariq AI Solar Analyst</span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <FolderKanban className="h-4 w-4 text-ink-muted" />
             <label className="text-xs text-ink-muted">Context Project:</label>
             <select
               value={boundProjectId}
               onChange={(e) => handleProjectContextChange(e.target.value)}
-              className="field py-1.5 px-2.5 text-xs w-64"
+              className="field py-1.5 px-2.5 text-xs w-56 sm:w-64"
             >
-              <option value="">All Portfolio Summary</option>
+              <option value="">All 3 Project Modules</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   [{p.module_type}] {p.title} ({p.system_capacity_kw} kWp)
                 </option>
               ))}
             </select>
+            {activeConvId && messages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void handleClearConversation()}
+                className="btn-outline py-1.5 px-2.5 text-xs"
+                title="Clear messages in this conversation"
+              >
+                <Eraser className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Clear</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -339,14 +405,14 @@ export default function ChatPage() {
           {messages.length === 0 && (
             <div className="text-center py-10 space-y-4">
               <p className="text-sm font-semibold text-ink-text">
-                Ask about your saved solar analyses, BOQs, tariffs, payback, or government schemes.
+                Ask about your Residential, Commercial, or Satellite solar projects, rooftop data, or solar fundamentals.
               </p>
               <div className="flex flex-wrap justify-center gap-2">
                 {[
-                  'Summarize ROI and payback for my selected project',
-                  'What PM Surya Ghar subsidy or tax shield applies?',
-                  'Break down the BOQ equipment and roof area fit',
-                  'Explain rooftop vs open-space limitations',
+                  'Hi!',
+                  'Tell me about our three projects',
+                  'Which project has the highest capacity?',
+                  'Analyse our rooftop data',
                 ].map((prompt) => (
                   <button
                     key={prompt}
@@ -438,12 +504,18 @@ export default function ChatPage() {
                 className="hidden"
               />
             </label>
-            <input
-              type="text"
-              className="field flex-1"
+            <textarea
+              rows={1}
+              className="field flex-1 resize-none py-2.5 max-h-32"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask a question about solar ROI, tariffs, BOQ, subsidies, or satellite site data..."
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  void handleSend(e as unknown as React.FormEvent);
+                }
+              }}
+              placeholder="Ask Virya Tech Solar Assistant... (Enter to send, Shift+Enter for new line)"
             />
             <button type="submit" disabled={sending || !input.trim()} className="btn-primary py-2.5 px-4 shrink-0">
               <Send className="h-4 w-4" />

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { getDb, logActivity, newId } from '../db/index.js';
 import { requireAuth } from '../middleware/auth.js';
-import { generateChatReply, getAiStatus } from '../services/aiService.js';
+import { generateChatReply, getAiStatus, type ConversationContext } from '../services/aiService.js';
 
 export const chatRouter = Router();
 chatRouter.use(requireAuth);
@@ -96,6 +96,33 @@ chatRouter.delete('/conversations/:id', async (req, res, next) => {
   }
 });
 
+chatRouter.delete('/conversations/:id/messages', async (req, res, next) => {
+  try {
+    const db = await getDb();
+    const convRows = await db.query<any>(
+      `SELECT id FROM chat_conversations WHERE id = $1 AND user_id = $2 LIMIT 1`,
+      [req.params.id, req.user!.id],
+    );
+    if (convRows.length === 0) {
+      res.status(404).json({ error: 'Conversation not found' });
+      return;
+    }
+    const now = new Date().toISOString();
+    await db.execute(`DELETE FROM chat_messages WHERE conversation_id = $1 AND user_id = $2`, [
+      req.params.id,
+      req.user!.id,
+    ]);
+    await db.execute(`UPDATE chat_conversations SET context_json = '{}', updated_at = $1 WHERE id = $2 AND user_id = $3`, [
+      now,
+      req.params.id,
+      req.user!.id,
+    ]);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 chatRouter.get('/conversations/:id/messages', async (req, res, next) => {
   try {
     const db = await getDb();
@@ -126,6 +153,7 @@ chatRouter.get('/conversations/:id/messages', async (req, res, next) => {
 const messageSchema = z.object({
   content: z.string().trim().min(1).max(4000),
   boundProjectId: z.string().nullable().optional(),
+  clientHour: z.number().int().min(0).max(23).optional(),
   attachmentSummary: z.string().max(4000).optional(),
 });
 
@@ -179,11 +207,20 @@ chatRouter.post('/conversations/:id/messages', async (req, res, next) => {
       ],
     );
 
+    let convContext: ConversationContext = {};
+    try {
+      convContext = JSON.parse(conv.context_json || '{}') as ConversationContext;
+    } catch {
+      convContext = {};
+    }
+
     const aiResp = await generateChatReply({
       user: req.user!,
       userMessage: parsed.data.content,
       boundProjectId: effectiveBoundProjectId,
+      conversationContext: convContext,
       history: historyRows,
+      clientHour: parsed.data.clientHour,
       attachmentSummary: parsed.data.attachmentSummary,
     });
 
@@ -202,11 +239,12 @@ chatRouter.post('/conversations/:id/messages', async (req, res, next) => {
       ],
     );
 
-    // Update conversation title on first message if generic
+    // Update conversation title on first message if generic, and persist updated session context
     const isFirst = historyRows.length === 0;
     const nextTitle = isFirst ? parsed.data.content.slice(0, 56) : conv.title;
-    await db.execute(`UPDATE chat_conversations SET title = $1, updated_at = $2 WHERE id = $3`, [
+    await db.execute(`UPDATE chat_conversations SET title = $1, context_json = $2, updated_at = $3 WHERE id = $4`, [
       nextTitle,
+      JSON.stringify(aiResp.updatedContext || {}),
       nowBot,
       conv.id,
     ]);
