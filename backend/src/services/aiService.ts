@@ -621,6 +621,27 @@ You can also view all ${t.reportsCount} generated reports directly under the **R
     };
   }
 
+  // Existing Supabase Google Sheets ("The Reports -> Sessions") Insights
+  if (
+    dataset.websiteSessionsInsights.available &&
+    /\b(session|sessions|visitor|visitors|traffic|sheet|supabase.*data|supabase.*session|website.*insights|primary interest|existing.*insights)\b/i.test(
+      qLower,
+    )
+  ) {
+    const wsi = dataset.websiteSessionsInsights;
+    const interestsText = wsi.topInterests.map((i) => `${i.label} (${i.count})`).join(', ') || 'General Solar';
+    const citiesText = wsi.topCities.map((c) => `${c.label} (${c.count})`).join(', ') || 'Various';
+    return {
+      reply: `**Connected Supabase Session Insights (\`${wsi.sourceSheetName}\` — ${wsi.totalRows} recorded sessions):**
+- **Unique Visitors:** ${wsi.uniqueVisitors}
+- **Chatbot Opened / Engaged:** ${wsi.chatbotInteractions} sessions | **Forms Started / Submitted:** ${wsi.formsStarted} / ${wsi.formsSubmitted}
+- **Top CleanTech Interests:** ${interestsText}
+- **Top Cities:** ${citiesText}`,
+      nextContext: { ...nextCtx, lastTopic: 'overview' },
+      contextUsed: `Supabase Source Sheet Insights (${wsi.totalRows} rows)`,
+    };
+  }
+
   // Dynamic Metrics & Dataset Metadata Discovery ("What metrics do you have?", "What data can I get for rooftop solar?")
   if (intent === 'metrics_discovery' || intent === 'dataset_info') {
     const metadata = discoverDatasetMetadata(dataset);
