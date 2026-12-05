@@ -1,15 +1,75 @@
-import natural from 'natural';
 import type { ChatIntent, ConversationContext } from '../types/chat.js';
 
-const { BayesClassifier, PorterStemmer, WordTokenizer } = natural;
+function stemToken(word: string): string {
+  return word
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .replace(/(?:ings|ing|ers|ed|es|s)$/i, (m) => (word.length > 4 ? (m === 's' ? '' : '') : m));
+}
 
-const tokenizer = new WordTokenizer();
+function tokenizeWords(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9₹]+/i)
+    .map((w) => w.trim())
+    .filter((w) => w.length > 0);
+}
 
-let trainedClassifier: InstanceType<typeof BayesClassifier> | null = null;
+class SimpleBayesClassifier {
+  private docCount = 0;
+  private labelDocCounts = new Map<ChatIntent, number>();
+  private labelTokenCounts = new Map<ChatIntent, Map<string, number>>();
+  private labelTotalTokens = new Map<ChatIntent, number>();
+  private vocab = new Set<string>();
 
-function getTrainedClassifier(): InstanceType<typeof BayesClassifier> {
+  addDocument(text: string, label: ChatIntent): void {
+    const tokens = tokenizeWords(text).map(stemToken).filter(Boolean);
+    this.docCount += 1;
+    this.labelDocCounts.set(label, (this.labelDocCounts.get(label) || 0) + 1);
+
+    let tokMap = this.labelTokenCounts.get(label);
+    if (!tokMap) {
+      tokMap = new Map();
+      this.labelTokenCounts.set(label, tokMap);
+    }
+
+    let total = this.labelTotalTokens.get(label) || 0;
+    for (const tok of tokens) {
+      this.vocab.add(tok);
+      tokMap.set(tok, (tokMap.get(tok) || 0) + 1);
+      total += 1;
+    }
+    this.labelTotalTokens.set(label, total);
+  }
+
+  classify(text: string): ChatIntent {
+    const tokens = tokenizeWords(text).map(stemToken).filter(Boolean);
+    const vocabSize = Math.max(1, this.vocab.size);
+    let bestLabel: ChatIntent = 'general_conversation';
+    let bestScore = -Infinity;
+
+    for (const [label, lDocs] of this.labelDocCounts.entries()) {
+      let score = Math.log(lDocs / Math.max(1, this.docCount));
+      const tokMap = this.labelTokenCounts.get(label)!;
+      const totalTokens = this.labelTotalTokens.get(label) || 0;
+      for (const tok of tokens) {
+        const count = tokMap.get(tok) || 0;
+        score += Math.log((count + 1) / (totalTokens + vocabSize));
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestLabel = label;
+      }
+    }
+    return bestLabel;
+  }
+}
+
+let trainedClassifier: SimpleBayesClassifier | null = null;
+
+function getTrainedClassifier(): SimpleBayesClassifier {
   if (trainedClassifier) return trainedClassifier;
-  const classifier = new BayesClassifier(PorterStemmer);
+  const classifier = new SimpleBayesClassifier();
 
   const samples: Array<[string, ChatIntent]> = [
     ['hi', 'greeting'],
@@ -45,7 +105,6 @@ function getTrainedClassifier(): InstanceType<typeof BayesClassifier> {
   for (const [text, intent] of samples) {
     classifier.addDocument(text, intent);
   }
-  classifier.train();
   trainedClassifier = classifier;
   return classifier;
 }
@@ -97,7 +156,7 @@ const SHORT_MORE_RX = /^(tell me more|more|explain|explain that|explain more|ela
 export function detectChatIntent(rawMessage: string, context: ConversationContext = {}): DetectedIntentResult {
   const normalizedText = normalizeUserInput(rawMessage);
   const q = normalizedText.toLowerCase().replace(/[!?.]+$/g, '').trim();
-  const tokens = tokenizer.tokenize(q) || [];
+  const tokens = tokenizeWords(q);
   const classifier = getTrainedClassifier();
   const nlpScoreIntent = classifier.classify(q || 'hello');
 
