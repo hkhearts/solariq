@@ -29,6 +29,17 @@ export const config = {
   superAdminPassword: process.env.SUPER_ADMIN_PASSWORD || '',
   superAdminName: process.env.SUPER_ADMIN_NAME || 'Virya Super Administrator',
   databaseUrl: process.env.DATABASE_URL || '',
+  supabase: {
+    url: process.env.SUPABASE_URL || '',
+    anonKey: process.env.SUPABASE_ANON_KEY || '',
+    serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+  },
+  redis: {
+    url: process.env.REDIS_URL || '',
+    upstashRestUrl: process.env.UPSTASH_REDIS_REST_URL || '',
+    upstashRestToken: process.env.UPSTASH_REDIS_REST_TOKEN || '',
+    ttlSeconds: Math.max(60, Number(process.env.REDIS_TTL_SECONDS || 3600)),
+  },
   sqlitePath: process.env.SQLITE_PATH
     ? path.resolve(rootDir, process.env.SQLITE_PATH)
     : isVercel

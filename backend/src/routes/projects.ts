@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { getDb, logActivity, newId } from '../db/index.js';
 import { requireAuth } from '../middleware/auth.js';
+import { upsertSupabaseProjectRow, upsertSupabaseReportRow } from '../services/supabaseChatStore.js';
 import {
   calculateCommercialSolar,
   calculateResidentialSolar,
@@ -422,6 +423,58 @@ projectsRouter.post('/', async (req, res, next) => {
       );
     }
 
+    await Promise.all([
+      upsertSupabaseProjectRow({
+        id: projectId,
+        user_id: userId,
+        module_type: moduleType,
+        title,
+        status,
+        current_step: currentStep,
+        customer_name: computed.customerName,
+        location_label: computed.locationLabel,
+        state_key: computed.stateKey,
+        system_capacity_kw: computed.capacityKw,
+        annual_consumption_kwh: computed.annualConsumptionKwh,
+        annual_generation_kwh: computed.annualGenerationKwh,
+        annual_savings_inr: computed.annualSavingsInr,
+        net_investment_inr: computed.netInvestmentInr,
+        payback_years: computed.paybackYears,
+        roi_pct: computed.roiPct,
+        input_json: JSON.stringify(input),
+        result_json: JSON.stringify(computed.result),
+        created_at: now,
+        updated_at: now,
+      }),
+      ...(reportId && reportNumber
+        ? [
+            upsertSupabaseReportRow({
+              id: reportId,
+              user_id: userId,
+              project_id: projectId,
+              report_number: reportNumber,
+              module_type: moduleType,
+              title,
+              customer_name: computed.customerName,
+              location_label: computed.locationLabel,
+              report_json: JSON.stringify(
+                buildUnifiedReportPayload({
+                  reportNumber,
+                  moduleType,
+                  title,
+                  customerName: computed.customerName,
+                  locationLabel: computed.locationLabel,
+                  input,
+                  result: computed.result,
+                  createdAt: now,
+                }),
+              ),
+              created_at: now,
+            }),
+          ]
+        : []),
+    ]);
+
     await logActivity(
       userId,
       isUpdate ? 'update_project' : 'create_project',
@@ -445,6 +498,7 @@ projectsRouter.delete('/:id', async (req, res, next) => {
   try {
     const db = await getDb();
     await db.execute('DELETE FROM projects WHERE id = $1 AND user_id = $2', [req.params.id, req.user!.id]);
+
     await logActivity(req.user!.id, 'delete_project', 'project', req.params.id, 'Deleted saved analysis project');
     res.json({ ok: true });
   } catch (err) {

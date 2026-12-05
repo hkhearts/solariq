@@ -6,6 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { createApp } from '../backend/src/app.js';
 import { getDb } from '../backend/src/db/index.js';
+import { closeRedisConnection } from '../backend/src/services/redisSessionStore.js';
 
 let server: http.Server;
 let baseUrl = '';
@@ -25,7 +26,9 @@ describe('Solariq Backend API Integration Tests', () => {
   });
 
   after(async () => {
+    server.closeAllConnections?.();
     await new Promise<void>((resolve) => server.close(() => resolve()));
+    await closeRedisConnection();
   });
 
   it('GET /api/health returns ok and active db driver', async () => {

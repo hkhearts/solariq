@@ -7,6 +7,7 @@ import os from 'node:os';
 import bcrypt from 'bcryptjs';
 import { createApp } from '../backend/src/app.js';
 import { getDb, newId } from '../backend/src/db/index.js';
+import { closeRedisConnection } from '../backend/src/services/redisSessionStore.js';
 import { computeAssetAging, selectAgingRule, type AgingRuleConfig } from '../shared/assetAgingEngine.js';
 
 let server: http.Server;
@@ -49,6 +50,7 @@ describe('SolarIQ OCR Upload & Super Admin RBAC/Aging Suite', () => {
   after(async () => {
     server.closeAllConnections?.();
     await new Promise<void>((resolve) => server.close(() => resolve()));
+    await closeRedisConnection();
   });
 
   it('computes equipment-specific aging rules accurately and never fabricates missing dates', () => {

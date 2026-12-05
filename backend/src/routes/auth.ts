@@ -4,11 +4,18 @@ import { z } from 'zod';
 import { getDb, logActivity, newId } from '../db/index.js';
 import {
   clearSessionCookie,
+  createTrackedUserSession,
   mapUserRow,
   requireAuth,
   resolveUserFromRequest,
-  setSessionCookie,
+  revokeTrackedSessionFromRequest,
 } from '../middleware/auth.js';
+import {
+  fetchSupabaseUserByEmailOrId,
+  syncSupabaseAuthLogin,
+  syncSupabaseAuthRegister,
+  upsertSupabaseUserRow,
+} from '../services/supabaseChatStore.js';
 
 export const authRouter = Router();
 
@@ -79,10 +86,18 @@ authRouter.post('/register', async (req, res, next) => {
 
     const rows = await db.query<any>('SELECT * FROM users WHERE id = $1 LIMIT 1', [userId]);
     const user = mapUserRow(rows[0]);
-    setSessionCookie(res, user.id);
+    const tracked = await createTrackedUserSession(req, res, user);
+    await Promise.all([
+      upsertSupabaseUserRow(rows[0]),
+      syncSupabaseAuthRegister({
+        email: emailNorm,
+        password: parsed.data.password,
+        fullName: parsed.data.fullName,
+      }),
+    ]);
     await logActivity(user.id, 'register', 'user', user.id, 'Registered Solariq account');
 
-    res.status(201).json({ user });
+    res.status(201).json({ user: { ...user, sessionId: tracked.sessionId } });
   } catch (err) {
     next(err);
   }
@@ -98,7 +113,33 @@ authRouter.post('/login', async (req, res, next) => {
 
     const db = await getDb();
     const emailNorm = parsed.data.email.toLowerCase();
-    const rows = await db.query<any>('SELECT * FROM users WHERE email = $1 LIMIT 1', [emailNorm]);
+    let rows = await db.query<any>('SELECT * FROM users WHERE email = $1 LIMIT 1', [emailNorm]);
+    if (rows.length === 0) {
+      const supaUser = await fetchSupabaseUserByEmailOrId({ email: emailNorm });
+      if (supaUser) {
+        await db.execute(
+          `INSERT INTO users (id, full_name, email, phone, company, role, category, state_discom, city, password_hash, preferences_json, is_active, created_at, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT(id) DO NOTHING`,
+          [
+            supaUser.id,
+            supaUser.full_name,
+            supaUser.email,
+            supaUser.phone || '',
+            supaUser.company || '',
+            supaUser.role || 'user',
+            supaUser.category || 'residential',
+            supaUser.state_discom || 'karnataka-bescom',
+            supaUser.city || '',
+            supaUser.password_hash,
+            supaUser.preferences_json || '{}',
+            supaUser.is_active ?? 1,
+            supaUser.created_at || new Date().toISOString(),
+            supaUser.updated_at || new Date().toISOString(),
+          ],
+        ).catch(() => {});
+        rows = [supaUser];
+      }
+    }
     if (rows.length === 0) {
       res.status(401).json({ error: 'Invalid email or password.' });
       return;
@@ -112,15 +153,18 @@ authRouter.post('/login', async (req, res, next) => {
     }
 
     const user = mapUserRow(row);
-    setSessionCookie(res, user.id);
+    const tracked = await createTrackedUserSession(req, res, user);
+    await db.execute('UPDATE users SET last_login_at = $1 WHERE id = $2', [new Date().toISOString(), user.id]);
+    await syncSupabaseAuthLogin({ email: emailNorm, password: parsed.data.password });
     await logActivity(user.id, 'login', 'user', user.id, 'Signed in to Solariq');
-    res.json({ user });
+    res.json({ user: { ...user, sessionId: tracked.sessionId } });
   } catch (err) {
     next(err);
   }
 });
 
-authRouter.post('/logout', (_req, res) => {
+authRouter.post('/logout', async (req, res) => {
+  await revokeTrackedSessionFromRequest(req).catch(() => {});
   clearSessionCookie(res);
   res.json({ ok: true });
 });

@@ -3,19 +3,38 @@ import { z } from 'zod';
 import { getDb, logActivity, newId } from '../db/index.js';
 import { requireAuth } from '../middleware/auth.js';
 import { generateChatReply, getAiStatus, type ConversationContext } from '../services/aiService.js';
+import {
+  clearConversationFromRedis,
+  getRedisStatus,
+  loadConversationFromRedis,
+  saveConversationToRedis,
+  setUserSessionCache,
+} from '../services/redisSessionStore.js';
+import {
+  getSupabaseStatus,
+  insertSupabaseMessageWithRetry,
+  loadSupabaseConversationMessages,
+  loadSupabaseUserConversations,
+  upsertSupabaseConversation,
+} from '../services/supabaseChatStore.js';
+import type { ChatHistoryTurn } from '../types/chat.js';
 
 export const chatRouter = Router();
 chatRouter.use(requireAuth);
 
 chatRouter.get('/status', (_req, res) => {
-  res.json(getAiStatus());
+  res.json({
+    ...getAiStatus(),
+    redis: getRedisStatus(),
+    supabase: getSupabaseStatus(),
+  });
 });
 
 chatRouter.get('/conversations', async (req, res, next) => {
   try {
     const db = await getDb();
-    const rows = await db.query<any>(
-      `SELECT c.id, c.title, c.bound_project_id, c.created_at, c.updated_at,
+    let rows = await db.query<any>(
+      `SELECT c.id, c.title, c.bound_project_id, c.status, c.created_at, c.updated_at,
               p.title as bound_project_title, p.module_type as bound_project_module
        FROM chat_conversations c
        LEFT JOIN projects p ON p.id = c.bound_project_id AND p.user_id = c.user_id
@@ -23,6 +42,12 @@ chatRouter.get('/conversations', async (req, res, next) => {
        ORDER BY c.updated_at DESC`,
       [req.user!.id],
     );
+    if (rows.length === 0) {
+      const supaConvs = await loadSupabaseUserConversations(req.user!.id);
+      if (supaConvs.length > 0) {
+        rows = supaConvs;
+      }
+    }
     res.json({ conversations: rows });
   } catch (err) {
     next(err);
@@ -41,13 +66,32 @@ chatRouter.post('/conversations', async (req, res, next) => {
     const id = newId('conv');
     const now = new Date().toISOString();
     await db.execute(
-      `INSERT INTO chat_conversations (id, user_id, title, bound_project_id, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
+      `INSERT INTO chat_conversations (id, user_id, title, bound_project_id, status, context_json, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, 'active', '{}', $5, $6)`,
       [id, req.user!.id, title, boundProjectId, now, now],
     );
 
+    const sessionId = req.user!.sessionId || `sess_${req.user!.id.slice(0, 12)}`;
+    await Promise.all([
+      upsertSupabaseConversation({
+        id,
+        userId: req.user!.id,
+        title,
+        boundProjectId,
+        status: 'active',
+        contextJson: {},
+        createdAt: now,
+        updatedAt: now,
+      }),
+      setUserSessionCache({
+        userId: req.user!.id,
+        sessionId,
+        activeConversationId: id,
+      }),
+    ]);
+
     res.status(201).json({
-      conversation: { id, title, bound_project_id: boundProjectId, created_at: now, updated_at: now },
+      conversation: { id, title, bound_project_id: boundProjectId, status: 'active', created_at: now, updated_at: now },
     });
   } catch (err) {
     next(err);
@@ -90,6 +134,7 @@ chatRouter.delete('/conversations/:id', async (req, res, next) => {
   try {
     const db = await getDb();
     await db.execute(`DELETE FROM chat_conversations WHERE id = $1 AND user_id = $2`, [req.params.id, req.user!.id]);
+    await clearConversationFromRedis(req.params.id);
     res.json({ ok: true });
   } catch (err) {
     next(err);
@@ -112,10 +157,21 @@ chatRouter.delete('/conversations/:id/messages', async (req, res, next) => {
       req.params.id,
       req.user!.id,
     ]);
-    await db.execute(`UPDATE chat_conversations SET context_json = '{}', updated_at = $1 WHERE id = $2 AND user_id = $3`, [
+    await db.execute(`UPDATE chat_conversations SET context_json = '{}', status = 'cleared', updated_at = $1 WHERE id = $2 AND user_id = $3`, [
       now,
       req.params.id,
       req.user!.id,
+    ]);
+    await Promise.all([
+      clearConversationFromRedis(req.params.id),
+      upsertSupabaseConversation({
+        id: req.params.id,
+        userId: req.user!.id,
+        title: 'Cleared Solar Analysis Chat',
+        status: 'cleared',
+        contextJson: {},
+        updatedAt: now,
+      }),
     ]);
     res.json({ ok: true });
   } catch (err) {
@@ -135,11 +191,33 @@ chatRouter.get('/conversations/:id/messages', async (req, res, next) => {
       return;
     }
     const messages = await db.query<any>(
-      `SELECT id, role, content, metadata_json, created_at FROM chat_messages WHERE conversation_id = $1 AND user_id = $2 ORDER BY created_at ASC`,
+      `SELECT id, role, content, intent, metadata_json, created_at FROM chat_messages WHERE conversation_id = $1 AND user_id = $2 ORDER BY created_at ASC`,
       [req.params.id, req.user!.id],
     );
+    let parsedCtx: ConversationContext = {};
+    try {
+      parsedCtx = JSON.parse(convRows[0].context_json || '{}') as ConversationContext;
+    } catch {
+      parsedCtx = {};
+    }
+    // Warm Redis cache cleanly on conversation reopen
+    const sessionId = req.user!.sessionId || `sess_${req.user!.id.slice(0, 12)}`;
+    await saveConversationToRedis({
+      userId: req.user!.id,
+      sessionId,
+      conversationId: req.params.id,
+      context: parsedCtx,
+      history: messages.map((m) => ({
+        role: m.role as 'user' | 'assistant',
+        content: String(m.content || ''),
+        intent: m.intent || undefined,
+        createdAt: m.created_at,
+      })),
+    });
+
     res.json({
       conversation: convRows[0],
+      sessionContext: parsedCtx,
       messages: messages.map((m) => ({
         ...m,
         metadata: JSON.parse(m.metadata_json || '{}'),
@@ -206,49 +284,67 @@ chatRouter.post('/conversations/:id/messages', async (req, res, next) => {
       ];
     }
 
+    const userId = req.user!.id;
+    const sessionId = req.user!.sessionId || `sess_${userId.slice(0, 12)}`;
     const conv = convRows[0];
     const effectiveBoundProjectId =
       parsed.data.boundProjectId !== undefined ? parsed.data.boundProjectId : conv.bound_project_id;
 
     if (parsed.data.boundProjectId !== undefined && parsed.data.boundProjectId !== conv.bound_project_id) {
-      await db.execute(`UPDATE chat_conversations SET bound_project_id = $1 WHERE id = $2`, [
+      await db.execute(`UPDATE chat_conversations SET bound_project_id = $1 WHERE id = $2 AND user_id = $3`, [
         effectiveBoundProjectId,
         conv.id,
+        userId,
       ]);
     }
 
-    const historyDesc = await db.query<{ role: 'user' | 'assistant'; content: string }>(
-      `SELECT role, content FROM chat_messages WHERE conversation_id = $1 ORDER BY created_at DESC LIMIT 20`,
-      [conv.id],
-    );
-    const dbHistory = historyDesc.reverse();
-    const historyRows = dbHistory.length > 0 ? dbHistory : parsed.data.history || [];
+    // 1. Check Redis active session/context cache first
+    const redisCached = await loadConversationFromRedis({ userId, conversationId: conv.id });
 
-    const nowUser = new Date().toISOString();
-    const userMsgId = newId('msg');
-    await db.execute(
-      `INSERT INTO chat_messages (id, conversation_id, user_id, role, content, metadata_json, created_at)
-       VALUES ($1,$2,$3,'user',$4,$5,$6)`,
-      [
-        userMsgId,
-        conv.id,
-        req.user!.id,
-        parsed.data.content,
-        JSON.stringify({ hasAttachment: Boolean(parsed.data.attachmentSummary) }),
-        nowUser,
-      ],
-    );
-
-    let convContext: ConversationContext = {};
-    try {
-      const parsedDbCtx = JSON.parse(conv.context_json || '{}') as ConversationContext;
-      convContext = Object.keys(parsedDbCtx).length > 0
-        ? parsedDbCtx
-        : ((parsed.data.conversationContext || {}) as ConversationContext);
-    } catch {
-      convContext = (parsed.data.conversationContext || {}) as ConversationContext;
+    // 2. Reconstruct from permanent DB / Supabase whenever Redis expired or missed
+    let historyRows: ChatHistoryTurn[] = [];
+    if (redisCached.history && redisCached.history.length > 0) {
+      historyRows = redisCached.history;
+    } else {
+      const historyDesc = await db.query<{ role: 'user' | 'assistant'; content: string; intent?: string }>(
+        `SELECT role, content, intent FROM chat_messages WHERE conversation_id = $1 AND user_id = $2 ORDER BY created_at DESC LIMIT 24`,
+        [conv.id, userId],
+      );
+      const dbHistory = historyDesc.reverse().map((h) => ({
+        role: h.role,
+        content: h.content,
+        intent: h.intent as ChatHistoryTurn['intent'],
+      }));
+      if (dbHistory.length > 0) {
+        historyRows = dbHistory;
+      } else {
+        const supaHistory = await loadSupabaseConversationMessages({ conversationId: conv.id, userId });
+        historyRows = supaHistory && supaHistory.length > 0 ? supaHistory : parsed.data.history || [];
+      }
     }
 
+    let convContext: ConversationContext = {};
+    if (redisCached.context && Object.keys(redisCached.context).length > 0) {
+      convContext = redisCached.context;
+    } else {
+      try {
+        const parsedDbCtx = JSON.parse(conv.context_json || '{}') as ConversationContext;
+        convContext =
+          Object.keys(parsedDbCtx).length > 0
+            ? parsedDbCtx
+            : ((parsed.data.conversationContext || {}) as ConversationContext);
+      } catch {
+        convContext = (parsed.data.conversationContext || {}) as ConversationContext;
+      }
+    }
+    convContext = {
+      ...convContext,
+      userId,
+      sessionId,
+      conversationId: conv.id,
+    };
+
+    // 3. Process message via Hybrid NLP + Calculation + Metadata + Knowledge + 3-Project Pipeline
     const aiResp = await generateChatReply({
       user: req.user!,
       userMessage: parsed.data.content,
@@ -259,44 +355,121 @@ chatRouter.post('/conversations/:id/messages', async (req, res, next) => {
       attachmentSummary: parsed.data.attachmentSummary,
     });
 
-    const nowBot = new Date().toISOString();
-    const botMsgId = newId('msg');
+    // 4. Persist user message and assistant message reliably to permanent DB & Supabase
+    const nowUser = new Date().toISOString();
+    const userMsgId = newId('msg');
     await db.execute(
-      `INSERT INTO chat_messages (id, conversation_id, user_id, role, content, metadata_json, created_at)
-       VALUES ($1,$2,$3,'assistant',$4,$5,$6)`,
+      `INSERT INTO chat_messages (id, conversation_id, user_id, role, content, intent, metadata_json, created_at)
+       VALUES ($1,$2,$3,'user',$4,$5,$6,$7)`,
       [
-        botMsgId,
+        userMsgId,
         conv.id,
-        req.user!.id,
-        aiResp.reply,
-        JSON.stringify({ mode: aiResp.mode, contextUsed: aiResp.contextUsed }),
-        nowBot,
+        userId,
+        parsed.data.content,
+        aiResp.intent,
+        JSON.stringify({ hasAttachment: Boolean(parsed.data.attachmentSummary) }),
+        nowUser,
       ],
     );
 
-    // Update conversation title on first message if generic, and persist updated session context
+    const nowBot = new Date().toISOString();
+    const botMsgId = newId('msg');
+    const botMeta = {
+      mode: aiResp.mode,
+      intent: aiResp.intent,
+      contextUsed: aiResp.contextUsed,
+      redisCacheHit: redisCached.cacheHit,
+    };
+    await db.execute(
+      `INSERT INTO chat_messages (id, conversation_id, user_id, role, content, intent, metadata_json, created_at)
+       VALUES ($1,$2,$3,'assistant',$4,$5,$6,$7)`,
+      [botMsgId, conv.id, userId, aiResp.reply, aiResp.intent, JSON.stringify(botMeta), nowBot],
+    );
+
     const isFirst = historyRows.length === 0;
     const nextTitle = isFirst ? parsed.data.content.slice(0, 56) : conv.title;
-    await db.execute(`UPDATE chat_conversations SET title = $1, context_json = $2, updated_at = $3 WHERE id = $4`, [
-      nextTitle,
-      JSON.stringify(aiResp.updatedContext || {}),
+    const updatedCtx: ConversationContext = {
+      ...(aiResp.updatedContext || {}),
+      userId,
+      sessionId,
+      conversationId: conv.id,
+    };
+
+    await db.execute(
+      `UPDATE chat_conversations SET title = $1, status = 'active', context_json = $2, updated_at = $3 WHERE id = $4 AND user_id = $5`,
+      [nextTitle, JSON.stringify(updatedCtx), nowBot, conv.id, userId],
+    );
+    await db.execute(`UPDATE user_sessions SET last_active_at = $1 WHERE id = $2 AND user_id = $3`, [
       nowBot,
-      conv.id,
+      sessionId,
+      userId,
+    ]).catch(() => {});
+
+    // 5. Sync Supabase permanent storage & update Redis active session/context state
+    const updatedHistory: ChatHistoryTurn[] = [
+      ...historyRows,
+      { role: 'user', content: parsed.data.content, intent: aiResp.intent, createdAt: nowUser },
+      { role: 'assistant', content: aiResp.reply, intent: aiResp.intent, createdAt: nowBot },
+    ];
+
+    await Promise.all([
+      upsertSupabaseConversation({
+        id: conv.id,
+        userId,
+        title: nextTitle,
+        boundProjectId: effectiveBoundProjectId,
+        status: 'active',
+        contextJson: updatedCtx,
+        updatedAt: nowBot,
+      }),
+      insertSupabaseMessageWithRetry({
+        id: userMsgId,
+        conversationId: conv.id,
+        userId,
+        role: 'user',
+        content: parsed.data.content,
+        intent: aiResp.intent,
+        metadata: { hasAttachment: Boolean(parsed.data.attachmentSummary) },
+        createdAt: nowUser,
+      }),
+      insertSupabaseMessageWithRetry({
+        id: botMsgId,
+        conversationId: conv.id,
+        userId,
+        role: 'assistant',
+        content: aiResp.reply,
+        intent: aiResp.intent,
+        metadata: botMeta,
+        createdAt: nowBot,
+      }),
+      saveConversationToRedis({
+        userId,
+        sessionId,
+        conversationId: conv.id,
+        context: updatedCtx,
+        history: updatedHistory,
+      }),
     ]);
 
-    await logActivity(req.user!.id, 'chat_message', 'chat', conv.id, `Asked Solariq AI (${aiResp.contextUsed})`);
+    await logActivity(userId, 'chat_message', 'chat', conv.id, `Asked Solariq AI (${aiResp.intent})`);
 
     res.json({
-      userMessage: { id: userMsgId, role: 'user', content: parsed.data.content, created_at: nowUser },
+      userMessage: { id: userMsgId, role: 'user', content: parsed.data.content, intent: aiResp.intent, created_at: nowUser },
       assistantMessage: {
         id: botMsgId,
         role: 'assistant',
         content: aiResp.reply,
-        metadata: { mode: aiResp.mode, contextUsed: aiResp.contextUsed },
+        intent: aiResp.intent,
+        metadata: botMeta,
         created_at: nowBot,
       },
       title: nextTitle,
-      sessionContext: aiResp.updatedContext,
+      sessionContext: updatedCtx,
+      storageSync: {
+        redisCacheHit: redisCached.cacheHit,
+        redisProvider: getRedisStatus().provider,
+        supabaseConfigured: getSupabaseStatus().configured,
+      },
     });
   } catch (err) {
     next(err);

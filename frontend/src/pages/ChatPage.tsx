@@ -118,7 +118,13 @@ export default function ChatPage() {
   const initialConvId = searchParams.get('conversationId');
   const initialProjectId = searchParams.get('projectId');
 
-  const [aiStatus, setAiStatus] = useState<{ configured: boolean; provider: string; note: string } | null>(null);
+  const [aiStatus, setAiStatus] = useState<{
+    configured: boolean;
+    provider: string;
+    note: string;
+    redis?: { configured: boolean; provider: string; ttlSeconds: number };
+    supabase?: { configured: boolean };
+  } | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [projects, setProjects] = useState<ProjectOption[]>([]);
   const [activeConvId, setActiveConvId] = useState<string | null>(initialConvId);
@@ -162,10 +168,15 @@ export default function ChatPage() {
       return;
     }
     setChatError(null);
-    apiRequest<{ conversation: Conversation; messages: ChatMessage[] }>(`/chat/conversations/${activeConvId}/messages`)
+    apiRequest<{ conversation: Conversation; sessionContext?: Record<string, unknown>; messages: ChatMessage[] }>(
+      `/chat/conversations/${activeConvId}/messages`,
+    )
       .then((res) => {
         setMessages(res.messages);
         setBoundProjectId(res.conversation.bound_project_id || '');
+        if (res.sessionContext) {
+          sessionContextRef.current = res.sessionContext;
+        }
       })
       .catch((err) => {
         setChatError((err as Error).message || 'Failed to load conversation messages.');
@@ -370,10 +381,22 @@ export default function ChatPage() {
         </div>
 
         {aiStatus && (
-          <div className="rounded-lg border border-line bg-ink-mist p-3 text-[11px] space-y-1">
-            <span className={aiStatus.configured ? 'badge-emerald' : 'badge-amber'}>
-              {aiStatus.configured ? `LLM: ${aiStatus.provider}` : 'Grounded Deterministic Mode'}
-            </span>
+          <div className="rounded-lg border border-line bg-ink-mist p-3 text-[11px] space-y-1.5">
+            <div className="flex flex-wrap gap-1.5">
+              <span className={aiStatus.configured ? 'badge-emerald' : 'badge-amber'}>
+                {aiStatus.configured ? `LLM: ${aiStatus.provider}` : 'Virya NLP Assistant'}
+              </span>
+              {aiStatus.redis && (
+                <span className={aiStatus.redis.configured ? 'badge-emerald' : 'badge-muted'}>
+                  Redis: {aiStatus.redis.configured ? 'Live' : 'TTL Cache'}
+                </span>
+              )}
+              {aiStatus.supabase && (
+                <span className={aiStatus.supabase.configured ? 'badge-emerald' : 'badge-muted'}>
+                  Supabase: {aiStatus.supabase.configured ? 'Synced' : 'Local DB'}
+                </span>
+              )}
+            </div>
             <p className="text-ink-muted leading-relaxed">{aiStatus.note}</p>
           </div>
         )}
@@ -462,11 +485,22 @@ export default function ChatPage() {
                 }`}
               >
                 {m.role === 'assistant' ? <FormattedChatText content={m.content} /> : m.content}
-                {m.role === 'assistant' && m.metadata?.contextUsed && (
-                  <p className="mt-2 pt-1.5 border-t border-line/70 text-[10px] text-ink-faint">
-                    Context: {m.metadata.contextUsed} • Engine: {m.metadata.mode}
-                  </p>
-                )}
+                <div
+                  className={`mt-1.5 pt-1 flex items-center justify-between gap-3 text-[10px] ${
+                    m.role === 'user'
+                      ? 'text-white/75 border-t border-white/15'
+                      : 'text-ink-faint border-t border-line/70'
+                  }`}
+                >
+                  <span>
+                    {m.created_at
+                      ? new Date(m.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+                      : ''}
+                  </span>
+                  {m.role === 'assistant' && m.metadata?.contextUsed && (
+                    <span className="truncate">{m.metadata.contextUsed}</span>
+                  )}
+                </div>
               </div>
               {m.role === 'user' && (
                 <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-ink-surface text-ink-muted">
@@ -480,8 +514,13 @@ export default function ChatPage() {
               <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
                 <Bot className="h-4 w-4 animate-pulse" />
               </div>
-              <div className="rounded-xl border border-line bg-ink-mist px-4 py-3 text-xs text-ink-muted">
-                Analyzing your solar project &amp; engineering parameters...
+              <div className="rounded-xl border border-line bg-ink-mist px-4 py-3 text-xs text-ink-muted flex items-center gap-2">
+                <span className="inline-flex gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-bounce" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-bounce [animation-delay:150ms]" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-bounce [animation-delay:300ms]" />
+                </span>
+                <span>Virya Solar Assistant is thinking...</span>
               </div>
             </div>
           )}

@@ -2,6 +2,8 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { config } from '../config.js';
 import { getDb, newId } from '../db/index.js';
+import { setUserSessionCache } from '../services/redisSessionStore.js';
+import { fetchSupabaseUserByEmailOrId, upsertSupabaseSession, verifySupabaseJwt } from '../services/supabaseChatStore.js';
 
 export type UserRole =
   | 'user'
@@ -106,14 +108,79 @@ export function verifySessionToken(token: string): string | null {
   return verifySessionTokenDetailed(token)?.sub ?? null;
 }
 
-export function setSessionCookie(res: Response, userId: string): void {
-  const token = createSessionToken(userId, { portal: 'solariq', ttlSeconds: config.sessionTtlSeconds });
+export function setSessionCookie(res: Response, userId: string, sessionId?: string): void {
+  const token = createSessionToken(userId, {
+    jti: sessionId,
+    portal: 'solariq',
+    ttlSeconds: config.sessionTtlSeconds,
+  });
   res.cookie(config.sessionCookieName, token, {
     httpOnly: true,
     sameSite: 'lax',
     secure: config.isProd,
     maxAge: config.sessionTtlSeconds * 1000,
     path: '/',
+  });
+}
+
+export async function createTrackedUserSession(
+  req: Request,
+  res: Response,
+  user: AuthUser,
+): Promise<{ sessionId: string; expiresAt: string }> {
+  const sessionId = newId('sess');
+  const now = new Date().toISOString();
+  const expiresAt = new Date(Date.now() + config.sessionTtlSeconds * 1000).toISOString();
+  const db = await getDb();
+
+  await db.execute(
+    `INSERT INTO user_sessions (id, user_id, session_identifier, portal, role, ip_address, user_agent, status, last_active_at, expires_at, created_at)
+     VALUES ($1,$2,$3,'solariq',$4,$5,$6,'active',$7,$8,$9)`,
+    [
+      sessionId,
+      user.id,
+      sessionId,
+      user.role,
+      getClientIp(req),
+      String(req.headers['user-agent'] || '').slice(0, 250),
+      now,
+      expiresAt,
+      now,
+    ],
+  );
+
+  await Promise.all([
+    setUserSessionCache({ userId: user.id, sessionId, activeConversationId: null }),
+    upsertSupabaseSession({
+      id: sessionId,
+      userId: user.id,
+      sessionIdentifier: sessionId,
+      expiresAt,
+      status: 'active',
+    }),
+  ]);
+
+  setSessionCookie(res, user.id, sessionId);
+  return { sessionId, expiresAt };
+}
+
+export async function revokeTrackedSessionFromRequest(req: Request): Promise<void> {
+  const token = extractTokenFromRequest(req, false);
+  if (!token) return;
+  const verified = verifySessionTokenDetailed(token);
+  if (!verified?.jti) return;
+  const db = await getDb();
+  const now = new Date().toISOString();
+  await db.execute(
+    `UPDATE user_sessions SET revoked_at = $1, status = 'revoked', last_active_at = $1 WHERE id = $2 AND user_id = $3`,
+    [now, verified.jti, verified.sub],
+  );
+  await upsertSupabaseSession({
+    id: verified.jti,
+    userId: verified.sub,
+    sessionIdentifier: verified.jti,
+    expiresAt: now,
+    status: 'revoked',
   });
 }
 
@@ -256,23 +323,42 @@ export async function resolveUserFromRequest(req: Request, preferAdmin = false):
   if (!token) return null;
 
   const verified = verifySessionTokenDetailed(token);
-  if (!verified) return null;
-
   const db = await getDb();
 
-  // Enforce revocation & expiration on tracked Super Admin sessions
+  if (!verified) {
+    // Support Supabase Auth JWT Bearer tokens when Supabase is configured
+    const supaUser = await verifySupabaseJwt(token);
+    if (!supaUser?.email) return null;
+    const byEmail = await db.query<UserRow>('SELECT * FROM users WHERE email = $1 LIMIT 1', [
+      supaUser.email.toLowerCase(),
+    ]);
+    if (byEmail.length === 0) return null;
+    const mapped = mapUserRow(byEmail[0], `supa_${supaUser.id.slice(0, 12)}`);
+    return mapped.isActive ? mapped : null;
+  }
+
+  // Enforce revocation & expiration on tracked user / admin sessions
   if (verified.jti) {
     const sessions = await db.query<{ revoked_at: string | null; expires_at: string }>(
       'SELECT revoked_at, expires_at FROM user_sessions WHERE id = $1 AND user_id = $2 LIMIT 1',
       [verified.jti, verified.sub],
     );
-    if (sessions.length === 0) return null;
-    const sess = sessions[0];
-    if (sess.revoked_at) return null;
-    if (new Date(sess.expires_at).getTime() <= Date.now()) return null;
+    if (sessions.length > 0) {
+      const sess = sessions[0];
+      if (sess.revoked_at) return null;
+      if (new Date(sess.expires_at).getTime() <= Date.now()) return null;
+    } else if (!config.supabase.url) {
+      return null;
+    }
   }
 
-  const rows = await db.query<UserRow>('SELECT * FROM users WHERE id = $1 LIMIT 1', [verified.sub]);
+  let rows = await db.query<UserRow>('SELECT * FROM users WHERE id = $1 LIMIT 1', [verified.sub]);
+  if (rows.length === 0) {
+    const supaUser = await fetchSupabaseUserByEmailOrId({ id: verified.sub });
+    if (supaUser) {
+      rows = [supaUser as unknown as UserRow];
+    }
+  }
   if (rows.length === 0) return null;
   const user = mapUserRow(rows[0], verified.jti);
   if (!user.isActive) return null;

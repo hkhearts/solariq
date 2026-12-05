@@ -129,6 +129,11 @@ export async function getDb(): Promise<DbAdapter> {
       await ensureColumn(adapter, 'users', 'is_active', 'INTEGER NOT NULL DEFAULT 1');
       await ensureColumn(adapter, 'users', 'last_login_at', 'TEXT');
       await ensureColumn(adapter, 'chat_conversations', 'context_json', "TEXT NOT NULL DEFAULT '{}'");
+      await ensureColumn(adapter, 'chat_conversations', 'status', "TEXT NOT NULL DEFAULT 'active'");
+      await ensureColumn(adapter, 'chat_messages', 'intent', "TEXT NOT NULL DEFAULT ''");
+      await ensureColumn(adapter, 'user_sessions', 'session_identifier', "TEXT DEFAULT ''");
+      await ensureColumn(adapter, 'user_sessions', 'status', "TEXT NOT NULL DEFAULT 'active'");
+      await ensureColumn(adapter, 'user_sessions', 'last_active_at', 'TEXT');
       await ensureColumn(adapter, 'uploaded_documents', 'asset_id', 'TEXT');
       await ensureColumn(adapter, 'uploaded_documents', 'file_data_b64', "TEXT DEFAULT ''");
       await ensureColumn(adapter, 'uploaded_documents', 'confidence_score', 'REAL DEFAULT 0');

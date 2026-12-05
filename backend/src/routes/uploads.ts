@@ -5,6 +5,7 @@ import multer from 'multer';
 import { config } from '../config.js';
 import { getDb, logActivity, newId } from '../db/index.js';
 import { requireAuth } from '../middleware/auth.js';
+import { upsertSupabaseDocumentRow } from '../services/supabaseChatStore.js';
 import {
   parseCommercialBoq,
   parseElectricityBill,
@@ -242,6 +243,26 @@ uploadsRouter.post('/bill', uploadMiddleware.single('file'), async (req, res, ne
       ],
     );
 
+    await upsertSupabaseDocumentRow({
+      id: docId,
+      user_id: req.user!.id,
+      project_id: typeof req.body?.projectId === 'string' && req.body.projectId ? req.body.projectId : null,
+      asset_id: typeof req.body?.assetId === 'string' && req.body.assetId ? req.body.assetId : null,
+      doc_type: 'electricity_bill',
+      original_name: req.file.originalname,
+      mime_type: req.file.mimetype,
+      size_bytes: req.file.size,
+      storage_path: req.file.path,
+      file_data_b64: fileDataB64,
+      extracted_json: JSON.stringify(extracted),
+      raw_text: extracted.rawTextPreview,
+      confidence_score: extracted.confidenceScore,
+      ocr_status: extracted.ocrStatus,
+      preprocessed: extracted.preprocessed ? 1 : 0,
+      user_verified: 0,
+      created_at: now,
+    });
+
     await logActivity(req.user!.id, 'upload_bill', 'document', docId, `Uploaded & parsed electricity bill: ${req.file.originalname}`);
     res.json({
       documentId: docId,
@@ -300,6 +321,26 @@ uploadsRouter.post('/boq', uploadMiddleware.single('file'), async (req, res, nex
         now,
       ],
     );
+
+    await upsertSupabaseDocumentRow({
+      id: docId,
+      user_id: req.user!.id,
+      project_id: typeof req.body?.projectId === 'string' && req.body.projectId ? req.body.projectId : null,
+      asset_id: typeof req.body?.assetId === 'string' && req.body.assetId ? req.body.assetId : null,
+      doc_type: 'commercial_boq',
+      original_name: req.file.originalname,
+      mime_type: req.file.mimetype,
+      size_bytes: req.file.size,
+      storage_path: req.file.path,
+      file_data_b64: fileDataB64,
+      extracted_json: JSON.stringify(extracted),
+      raw_text: extracted.rawTextPreview,
+      confidence_score: extracted.confidenceScore,
+      ocr_status: extracted.ocrStatus,
+      preprocessed: extracted.preprocessed ? 1 : 0,
+      user_verified: 0,
+      created_at: now,
+    });
 
     await logActivity(req.user!.id, 'upload_boq', 'document', docId, `Uploaded & parsed commercial BOQ: ${req.file.originalname}`);
     res.json({
@@ -365,6 +406,26 @@ uploadsRouter.post('/equipment', uploadMiddleware.single('file'), async (req, re
         now,
       ],
     );
+
+    await upsertSupabaseDocumentRow({
+      id: docId,
+      user_id: req.user!.id,
+      project_id: typeof req.body?.projectId === 'string' && req.body.projectId ? req.body.projectId : null,
+      asset_id: typeof req.body?.assetId === 'string' && req.body.assetId ? req.body.assetId : null,
+      doc_type: docType,
+      original_name: req.file.originalname,
+      mime_type: req.file.mimetype,
+      size_bytes: req.file.size,
+      storage_path: req.file.path,
+      file_data_b64: fileDataB64,
+      extracted_json: JSON.stringify(extracted),
+      raw_text: extracted.rawTextPreview,
+      confidence_score: extracted.confidenceScore,
+      ocr_status: extracted.ocrStatus,
+      preprocessed: extracted.preprocessed ? 1 : 0,
+      user_verified: 0,
+      created_at: now,
+    });
 
     await logActivity(
       req.user!.id,

@@ -1,3 +1,5 @@
+import { createClient } from '@supabase/supabase-js';
+import { config } from '../config.js';
 import { getDb } from '../db/index.js';
 import type { AuthUser } from '../middleware/auth.js';
 
@@ -54,6 +56,19 @@ export interface ModuleAggregate {
   rooftopRecordsCount: number;
 }
 
+export interface WebsiteSessionsInsights {
+  available: boolean;
+  totalRows: number;
+  uniqueVisitors: number;
+  chatbotInteractions: number;
+  formsStarted: number;
+  formsSubmitted: number;
+  topInterests: Array<{ label: string; count: number }>;
+  topCities: Array<{ label: string; count: number }>;
+  topDevices: Array<{ label: string; count: number }>;
+  sourceSheetName: string;
+}
+
 export interface UnifiedSolarDataset {
   userProfile: {
     id: string;
@@ -89,6 +104,7 @@ export interface UnifiedSolarDataset {
     totalPanelsCount: number;
   };
   documents: UploadedDocSummary[];
+  websiteSessionsInsights: WebsiteSessionsInsights;
 }
 
 function safeJsonParse(raw: unknown): Record<string, unknown> {
@@ -184,7 +200,7 @@ function computeModuleAggregate(items: NormalizedSolarProject[]): ModuleAggregat
 export async function loadUnifiedSolarDataset(user: AuthUser): Promise<UnifiedSolarDataset> {
   const db = await getDb();
 
-  const [projectRows, docRows, reportCountRows, assetRows] = await Promise.all([
+  const [projectRowsInit, docRowsInit, reportCountRows, assetRows] = await Promise.all([
     db.query<any>(
       `SELECT id, module_type, title, status, customer_name, location_label, state_key,
               system_capacity_kw, annual_consumption_kwh, annual_generation_kwh,
@@ -204,6 +220,37 @@ export async function loadUnifiedSolarDataset(user: AuthUser): Promise<UnifiedSo
       [user.id],
     ),
   ]);
+
+  let projectRows = projectRowsInit;
+  let docRows = docRowsInit;
+
+  // Serverless hydration: if running with ephemeral local SQLite and Supabase is configured, pull user's cloud rows if local has fewer
+  if (db.driver === 'sqlite' && config.supabase.url && config.supabase.serviceRoleKey && projectRows.length === 0) {
+    try {
+      const supaHydrate = createClient(config.supabase.url, config.supabase.serviceRoleKey, {
+        auth: { autoRefreshToken: false, persistSession: false },
+      });
+      const [{ data: supaPrjs }, { data: supaDocs }] = await Promise.all([
+        supaHydrate
+          .from('projects')
+          .select(
+            'id, module_type, title, status, customer_name, location_label, state_key, system_capacity_kw, annual_consumption_kwh, annual_generation_kwh, annual_savings_inr, net_investment_inr, payback_years, roi_pct, input_json, result_json, updated_at',
+          )
+          .eq('user_id', user.id)
+          .order('updated_at', { ascending: false }),
+        supaHydrate
+          .from('uploaded_documents')
+          .select('id, doc_type, original_name, ocr_status, confidence_score, user_verified, project_id, extracted_json, created_at')
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(30),
+      ]);
+      if (Array.isArray(supaPrjs) && supaPrjs.length > 0) projectRows = supaPrjs;
+      if (Array.isArray(supaDocs) && supaDocs.length > 0) docRows = supaDocs;
+    } catch {
+      // Safe fallback to local DB rows
+    }
+  }
 
   const projects: NormalizedSolarProject[] = projectRows.map((row) => {
     const moduleType = (['residential', 'commercial', 'satellite'].includes(row.module_type)
@@ -293,6 +340,96 @@ export async function loadUnifiedSolarDataset(user: AuthUser): Promise<UnifiedSo
     createdAt: String(d.created_at || ''),
   }));
 
+  // Safely read existing Virya CleanTech Google Sheets / Supabase session insights (`source_sheet_rows`) when present
+  let websiteSessionsInsights: WebsiteSessionsInsights = {
+    available: false,
+    totalRows: 0,
+    uniqueVisitors: 0,
+    chatbotInteractions: 0,
+    formsStarted: 0,
+    formsSubmitted: 0,
+    topInterests: [],
+    topCities: [],
+    topDevices: [],
+    sourceSheetName: 'Sessions',
+  };
+
+  let sheetRowsData: Array<{ sheet_name: string; effective_row_data: Record<string, unknown> }> = [];
+
+  if (db.driver === 'postgres') {
+    try {
+      sheetRowsData = await db.query<{ sheet_name: string; effective_row_data: Record<string, unknown> }>(
+        `SELECT sheet_name, effective_row_data FROM public.source_sheet_rows WHERE row_number > 1 ORDER BY row_number ASC LIMIT 250`,
+      );
+    } catch {
+      sheetRowsData = [];
+    }
+  } else if (config.supabase.url && config.supabase.serviceRoleKey) {
+    try {
+      const supa = createClient(config.supabase.url, config.supabase.serviceRoleKey, {
+        auth: { autoRefreshToken: false, persistSession: false },
+      });
+      const { data } = await supa
+        .from('source_sheet_rows')
+        .select('sheet_name, effective_row_data')
+        .gt('row_number', 1)
+        .order('row_number', { ascending: true })
+        .limit(250);
+      if (Array.isArray(data)) {
+        sheetRowsData = data as Array<{ sheet_name: string; effective_row_data: Record<string, unknown> }>;
+      }
+    } catch {
+      sheetRowsData = [];
+    }
+  }
+
+  if (sheetRowsData.length > 0) {
+    const visitors = new Set<string>();
+    const interests = new Map<string, number>();
+    const cities = new Map<string, number>();
+    const devices = new Map<string, number>();
+    let chatCount = 0;
+    let formStarted = 0;
+    let formSubmitted = 0;
+    const isTruthyFlag = (v: unknown) => ['true', 'yes', '1'].includes(String(v || '').trim().toLowerCase());
+
+    for (const r of sheetRowsData) {
+      const d = r.effective_row_data || {};
+      const vid = String(d['Visitor ID'] || '').trim();
+      if (vid) visitors.add(vid);
+      if (Number(d['Chatbot Messages'] || 0) > 0 || isTruthyFlag(d['Chatbot Opened'])) {
+        chatCount += 1;
+      }
+      if (isTruthyFlag(d['Form Started'])) formStarted += 1;
+      if (isTruthyFlag(d['Form Submitted'])) formSubmitted += 1;
+      const interest = String(d['Primary Interest'] || '').trim();
+      if (interest) interests.set(interest, (interests.get(interest) || 0) + 1);
+      const city = String(d['City'] || '').trim();
+      if (city) cities.set(city, (cities.get(city) || 0) + 1);
+      const dev = String(d['Device (client)'] || '').trim();
+      if (dev) devices.set(dev, (devices.get(dev) || 0) + 1);
+    }
+
+    const topEntries = (m: Map<string, number>) =>
+      [...m.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([label, count]) => ({ label, count }));
+
+    websiteSessionsInsights = {
+      available: true,
+      totalRows: sheetRowsData.length,
+      uniqueVisitors: visitors.size,
+      chatbotInteractions: chatCount,
+      formsStarted: formStarted,
+      formsSubmitted: formSubmitted,
+      topInterests: topEntries(interests),
+      topCities: topEntries(cities),
+      topDevices: topEntries(devices),
+      sourceSheetName: String(sheetRowsData[0].sheet_name || 'Sessions'),
+    };
+  }
+
   return {
     userProfile: {
       id: user.id,
@@ -328,5 +465,193 @@ export async function loadUnifiedSolarDataset(user: AuthUser): Promise<UnifiedSo
       totalPanelsCount,
     },
     documents,
+    websiteSessionsInsights,
+  };
+}
+
+export interface DatasetFieldMeta {
+  key: string;
+  label: string;
+  description: string;
+  dataType: 'string' | 'number' | 'date' | 'json';
+  unit: string;
+  availableCount: number;
+}
+
+export interface DatasetCatalogEntry {
+  projectKey: ProjectModuleType | 'ocr_documents';
+  projectName: string;
+  datasetName: string;
+  description: string;
+  recordCount: number;
+  dateRange: { earliest: string | null; latest: string | null };
+  supportedAggregations: string[];
+  relationships: string[];
+  fields: DatasetFieldMeta[];
+}
+
+export interface DatasetMetadataCatalog {
+  generatedAt: string;
+  totalProjects: number;
+  totalDocuments: number;
+  totalReports: number;
+  datasets: DatasetCatalogEntry[];
+}
+
+/**
+ * Dynamically inspects connected datasets across Residential, Commercial, Satellite,
+ * and OCR documents without hardcoding record counts or category metrics.
+ */
+export function discoverDatasetMetadata(dataset: UnifiedSolarDataset): DatasetMetadataCatalog {
+  const makeModuleEntry = (
+    moduleKey: ProjectModuleType,
+    projectName: string,
+    datasetName: string,
+    description: string,
+  ): DatasetCatalogEntry => {
+    const rows = dataset.projects.filter((p) => p.moduleType === moduleKey);
+    const dates = rows.map((r) => r.updatedAt).filter(Boolean).sort();
+
+    const baseFields: DatasetFieldMeta[] = [
+      {
+        key: 'capacity',
+        label: 'Solar Capacity',
+        description: 'Installed or recommended DC system power capacity under standard test conditions',
+        dataType: 'number',
+        unit: 'kWp (or kW)',
+        availableCount: rows.filter((r) => r.systemCapacityKw > 0).length,
+      },
+      {
+        key: 'generation',
+        label: 'Energy Generation (Year 1)',
+        description: 'Estimated annual and monthly solar electricity generated by the PV array',
+        dataType: 'number',
+        unit: 'kWh/yr',
+        availableCount: rows.filter((r) => r.annualGenerationKwh > 0).length,
+      },
+      {
+        key: 'consumption',
+        label: 'Energy Consumption',
+        description: 'Recorded annual grid electricity demand before solar offset',
+        dataType: 'number',
+        unit: 'kWh/yr',
+        availableCount: rows.filter((r) => r.annualConsumptionKwh > 0).length,
+      },
+      {
+        key: 'rooftop_area',
+        label: 'Usable Rooftop Area',
+        description: 'Shadow-free usable roof space available for mounting solar panels',
+        dataType: 'number',
+        unit: 'm² (convertible to sq.ft)',
+        availableCount: rows.filter((r) => (r.usableRooftopSqm || 0) > 0).length,
+      },
+      {
+        key: 'panel_count',
+        label: 'Module / Panel Count',
+        description: 'Estimated or billed number of PV panels and selected module chemistry',
+        dataType: 'number',
+        unit: 'panels',
+        availableCount: rows.filter((r) => (r.panelCount || 0) > 0).length,
+      },
+      {
+        key: 'financials',
+        label: 'Investment, Savings & Payback',
+        description: 'Net CAPEX investment, Year-1 utility bill savings, payback duration, and simple ROI',
+        dataType: 'number',
+        unit: '₹ (INR), years, %',
+        availableCount: rows.filter((r) => r.netInvestmentInr > 0 || r.annualSavingsInr > 0).length,
+      },
+    ];
+
+    if (moduleKey === 'commercial') {
+      baseFields.push({
+        key: 'open_space',
+        label: 'Open Ground / Carport Area',
+        description: 'Usable open ground or elevated parking structure space combined with rooftop PV',
+        dataType: 'number',
+        unit: 'm²',
+        availableCount: rows.filter((r) => (r.openSpaceSqm || 0) > 0).length,
+      });
+    }
+
+    return {
+      projectKey: moduleKey,
+      projectName,
+      datasetName,
+      description,
+      recordCount: rows.length,
+      dateRange: {
+        earliest: dates[0] || null,
+        latest: dates[dates.length - 1] || null,
+      },
+      supportedAggregations: ['count', 'sum', 'average', 'min', 'max', 'rank', 'compare'],
+      relationships: [
+        'Linked to Reports table (1-to-many standardized 22-section JSON & printable PDF reports)',
+        'Linked to Uploaded Documents (electricity bills & BOQ sheets parsed via OCR)',
+        'Linked to Enterprise Solar Assets (asset inventory & aging tracker)',
+      ],
+      fields: baseFields,
+    };
+  };
+
+  const docDates = dataset.documents.map((d) => d.createdAt).filter(Boolean).sort();
+  const docEntry: DatasetCatalogEntry = {
+    projectKey: 'ocr_documents',
+    projectName: 'OCR Electricity Bills & Equipment Uploads',
+    datasetName: 'Parsed Document Extractions',
+    description: 'OCR-extracted tariff rates, billing units, consumer numbers, and inverter/panel nameplates',
+    recordCount: dataset.documents.length,
+    dateRange: {
+      earliest: docDates[0] || null,
+      latest: docDates[docDates.length - 1] || null,
+    },
+    supportedAggregations: ['count', 'list', 'confidence_filter'],
+    relationships: ['Optional link to Residential or Commercial SolarIQ project records'],
+    fields: [
+      {
+        key: 'doc_type',
+        label: 'Document Category',
+        description: 'Classification of uploaded file (electricity bill, BOQ sheet, nameplate)',
+        dataType: 'string',
+        unit: 'category',
+        availableCount: dataset.documents.length,
+      },
+      {
+        key: 'ocr_confidence',
+        label: 'OCR Confidence Score',
+        description: 'Automated extraction confidence and user verification flag',
+        dataType: 'number',
+        unit: '%',
+        availableCount: dataset.documents.length,
+      },
+    ],
+  };
+
+  return {
+    generatedAt: new Date().toISOString(),
+    totalProjects: dataset.totals.projectCount,
+    totalDocuments: dataset.totals.documentsCount,
+    totalReports: dataset.totals.reportsCount,
+    datasets: [
+      makeModuleEntry(
+        'residential',
+        'Project 1 — Residential Solar ROI',
+        'Home & Domestic Rooftop Installations',
+        'Household electricity bills, PM Surya Ghar DBT eligibility, usable rooftop area, and 20-year savings.',
+      ),
+      makeModuleEntry(
+        'commercial',
+        'Project 2 — Commercial BOQ & Storage',
+        'Commercial & Industrial Solar + BESS Systems',
+        'Factory/office/institutional load profiles, Section 32 accelerated depreciation, BOM/BOQ, and battery backup.',
+      ),
+      makeModuleEntry(
+        'satellite',
+        'Project 3 — Satellite Geospatial Intelligence',
+        'GIS Rooftop Polygons & Suitability Surveys',
+        'Geodesic roof outlines, azimuth suitability scores, shading assumptions, and LCOE capacity surveys.',
+      ),
+      docEntry,
+    ],
   };
 }
