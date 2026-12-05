@@ -155,6 +155,12 @@ const messageSchema = z.object({
   boundProjectId: z.string().nullable().optional(),
   clientHour: z.number().int().min(0).max(23).optional(),
   attachmentSummary: z.string().max(4000).optional(),
+  conversationTitle: z.string().max(120).optional(),
+  conversationContext: z.record(z.unknown()).optional(),
+  history: z
+    .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(4000) }))
+    .max(20)
+    .optional(),
 });
 
 chatRouter.post('/conversations/:id/messages', async (req, res, next) => {
@@ -166,13 +172,38 @@ chatRouter.post('/conversations/:id/messages', async (req, res, next) => {
     }
 
     const db = await getDb();
-    const convRows = await db.query<any>(
+    let convRows = await db.query<any>(
       `SELECT * FROM chat_conversations WHERE id = $1 AND user_id = $2 LIMIT 1`,
       [req.params.id, req.user!.id],
     );
     if (convRows.length === 0) {
-      res.status(404).json({ error: 'Conversation not found' });
-      return;
+      // Serverless /tmp SQLite resilience: if Vercel routed this turn to a fresh warm container,
+      // transparently restore the conversation row from the authenticated client's turn payload.
+      const nowInit = new Date().toISOString();
+      const restoredTitle = (parsed.data.conversationTitle || parsed.data.content).trim().slice(0, 120);
+      const restoredCtx = JSON.stringify(parsed.data.conversationContext || {});
+      await db.execute(
+        `INSERT INTO chat_conversations (id, user_id, title, bound_project_id, context_json, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          req.params.id,
+          req.user!.id,
+          restoredTitle,
+          parsed.data.boundProjectId || null,
+          restoredCtx,
+          nowInit,
+          nowInit,
+        ],
+      );
+      convRows = [
+        {
+          id: req.params.id,
+          user_id: req.user!.id,
+          title: restoredTitle,
+          bound_project_id: parsed.data.boundProjectId || null,
+          context_json: restoredCtx,
+        },
+      ];
     }
 
     const conv = convRows[0];
@@ -190,7 +221,8 @@ chatRouter.post('/conversations/:id/messages', async (req, res, next) => {
       `SELECT role, content FROM chat_messages WHERE conversation_id = $1 ORDER BY created_at DESC LIMIT 20`,
       [conv.id],
     );
-    const historyRows = historyDesc.reverse();
+    const dbHistory = historyDesc.reverse();
+    const historyRows = dbHistory.length > 0 ? dbHistory : parsed.data.history || [];
 
     const nowUser = new Date().toISOString();
     const userMsgId = newId('msg');
@@ -209,9 +241,12 @@ chatRouter.post('/conversations/:id/messages', async (req, res, next) => {
 
     let convContext: ConversationContext = {};
     try {
-      convContext = JSON.parse(conv.context_json || '{}') as ConversationContext;
+      const parsedDbCtx = JSON.parse(conv.context_json || '{}') as ConversationContext;
+      convContext = Object.keys(parsedDbCtx).length > 0
+        ? parsedDbCtx
+        : ((parsed.data.conversationContext || {}) as ConversationContext);
     } catch {
-      convContext = {};
+      convContext = (parsed.data.conversationContext || {}) as ConversationContext;
     }
 
     const aiResp = await generateChatReply({
@@ -261,6 +296,7 @@ chatRouter.post('/conversations/:id/messages', async (req, res, next) => {
         created_at: nowBot,
       },
       title: nextTitle,
+      sessionContext: aiResp.updatedContext,
     });
   } catch (err) {
     next(err);

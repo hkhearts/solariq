@@ -132,6 +132,7 @@ export default function ChatPage() {
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const skipNextFetchConvRef = useRef<string | null>(null);
+  const sessionContextRef = useRef<Record<string, unknown>>({});
 
   const loadSidebar = async () => {
     const [statusResp, convResp, projResp] = await Promise.all([
@@ -181,6 +182,7 @@ export default function ChatPage() {
       method: 'POST',
       body: JSON.stringify({ title: 'New Solar Analysis Chat', boundProjectId: projId }),
     });
+    sessionContextRef.current = {};
     setConversations((prev) => [res.conversation, ...prev]);
     setActiveConvId(res.conversation.id);
     setMessages([]);
@@ -211,6 +213,7 @@ export default function ChatPage() {
     setChatError(null);
     try {
       await apiRequest(`/chat/conversations/${activeConvId}/messages`, { method: 'DELETE' });
+      sessionContextRef.current = {};
       setMessages([]);
     } catch (err) {
       setChatError((err as Error).message || 'Failed to clear conversation.');
@@ -268,19 +271,33 @@ export default function ChatPage() {
         setConversations((prev) => [created.conversation, ...prev]);
       }
 
+      const activeTitle =
+        conversations.find((c) => c.id === targetConvId)?.title || text.slice(0, 56);
+
       const resp = await apiRequest<{
         userMessage: ChatMessage;
         assistantMessage: ChatMessage;
         title: string;
+        sessionContext?: Record<string, unknown>;
       }>(`/chat/conversations/${targetConvId}/messages`, {
         method: 'POST',
         body: JSON.stringify({
           content: text,
           boundProjectId: boundProjectId || null,
           clientHour: new Date().getHours(),
+          conversationTitle: activeTitle,
+          conversationContext: sessionContextRef.current,
+          history: messages
+            .filter((m) => !m.id.startsWith('temp_'))
+            .slice(-12)
+            .map((m) => ({ role: m.role, content: m.content })),
           attachmentSummary: attachmentSummary || undefined,
         }),
       });
+
+      if (resp.sessionContext) {
+        sessionContextRef.current = resp.sessionContext;
+      }
 
       setMessages((prev) => [
         ...prev.filter((m) => m.id !== tempId),
