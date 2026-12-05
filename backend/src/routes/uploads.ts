@@ -5,7 +5,7 @@ import multer from 'multer';
 import { config } from '../config.js';
 import { getDb, logActivity, newId } from '../db/index.js';
 import { requireAuth } from '../middleware/auth.js';
-import { upsertSupabaseDocumentRow } from '../services/supabaseChatStore.js';
+import { upsertSupabaseDocumentRow, upsertSupabaseStructuredJsonRow } from '../services/supabaseChatStore.js';
 import {
   parseCommercialBoq,
   parseElectricityBill,
@@ -243,7 +243,29 @@ uploadsRouter.post('/bill', uploadMiddleware.single('file'), async (req, res, ne
       ],
     );
 
-    await upsertSupabaseDocumentRow({
+    await Promise.all([
+      upsertSupabaseStructuredJsonRow({
+        id: `json_bill_${docId}`,
+        userId: req.user!.id,
+        sessionId: req.user!.sessionId || '',
+        recordType: 'electricity_bill_ocr',
+        moduleType: 'electricity_bill',
+        title: req.file.originalname,
+        billOcrJson: {
+          documentId: docId,
+          docType: 'electricity_bill',
+          originalName: req.file.originalname,
+          ocrStatus: extracted.ocrStatus,
+          confidenceScore: extracted.confidenceScore,
+          extracted,
+        },
+        metricsJson: {
+          unitsConsumedKwh: Number(extracted.unitsConsumedKwh || 0),
+          totalBillAmountInr: Number(extracted.totalBillAmountInr || 0),
+          tariffPerKwh: Number(extracted.tariffPerKwh || 0),
+        },
+      }),
+      upsertSupabaseDocumentRow({
       id: docId,
       user_id: req.user!.id,
       project_id: typeof req.body?.projectId === 'string' && req.body.projectId ? req.body.projectId : null,
@@ -261,7 +283,8 @@ uploadsRouter.post('/bill', uploadMiddleware.single('file'), async (req, res, ne
       preprocessed: extracted.preprocessed ? 1 : 0,
       user_verified: 0,
       created_at: now,
-    });
+    }),
+    ]);
 
     await logActivity(req.user!.id, 'upload_bill', 'document', docId, `Uploaded & parsed electricity bill: ${req.file.originalname}`);
     res.json({

@@ -16,6 +16,7 @@ import {
   loadSupabaseConversationMessages,
   loadSupabaseUserConversations,
   upsertSupabaseConversation,
+  upsertSupabaseStructuredJsonRow,
 } from '../services/supabaseChatStore.js';
 import type { ChatHistoryTurn } from '../types/chat.js';
 
@@ -441,6 +442,25 @@ chatRouter.post('/conversations/:id/messages', async (req, res, next) => {
         intent: aiResp.intent,
         metadata: botMeta,
         createdAt: nowBot,
+      }),
+      upsertSupabaseStructuredJsonRow({
+        id: `json_chat_${conv.id}`,
+        userId,
+        sessionId,
+        recordType: 'chat_session',
+        moduleType: String(updatedCtx.selectedDataset || updatedCtx.lastModuleFilter || 'chatbot'),
+        title: nextTitle,
+        chatSessionJson: {
+          conversationId: conv.id,
+          userId,
+          sessionId,
+          boundProjectId: effectiveBoundProjectId || null,
+          status: 'active',
+          context: updatedCtx,
+          messageCount: updatedHistory.length,
+          recentMessages: updatedHistory.slice(-15),
+        },
+        metricsJson: { messageCount: updatedHistory.length },
       }),
       saveConversationToRedis({
         userId,

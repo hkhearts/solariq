@@ -431,3 +431,65 @@ export async function upsertSupabaseDocumentRow(row: Record<string, unknown>): P
     console.warn('[SolarIQ Supabase Document Upsert]', (err as Error).message);
   }
 }
+
+export async function upsertSupabaseStructuredJsonRow(row: {
+  id: string;
+  userId: string;
+  sessionId?: string;
+  recordType:
+    | 'form_analysis'
+    | 'electricity_bill_ocr'
+    | 'rooftop_area_location'
+    | 'report_snapshot'
+    | 'chat_session'
+    | 'asset_lifecycle'
+    | 'source_sheet_session';
+  moduleType?: string;
+  title: string;
+  formJson?: Record<string, unknown>;
+  billOcrJson?: Record<string, unknown>;
+  areaLocationJson?: Record<string, unknown>;
+  chatSessionJson?: Record<string, unknown>;
+  metricsJson?: Record<string, unknown>;
+  reportJson?: Record<string, unknown>;
+}): Promise<void> {
+  const admin = getAdminClient();
+  if (!admin) return;
+  const now = new Date().toISOString();
+  try {
+    await withRetry(async () => {
+      await admin.from('solariq_structured_json_store').upsert(
+        {
+          id: row.id,
+          user_id: row.userId,
+          session_id: row.sessionId || '',
+          record_type: row.recordType,
+          module_type: row.moduleType || '',
+          title: row.title,
+          form_json: row.formJson || {},
+          bill_ocr_json: row.billOcrJson || {},
+          area_location_json: row.areaLocationJson || {},
+          chat_session_json: row.chatSessionJson || {},
+          metrics_json: row.metricsJson || {},
+          report_json: row.reportJson || {},
+          updated_at: now,
+        },
+        { onConflict: 'id' },
+      );
+    });
+  } catch (err) {
+    console.warn('[SolarIQ Supabase Structured JSON Upsert]', (err as Error).message);
+  }
+}
+
+export async function fetchSupabaseStorageReportJson(): Promise<Record<string, unknown> | null> {
+  const admin = getAdminClient();
+  if (!admin) return null;
+  try {
+    const { data, error } = await admin.rpc('get_solariq_storage_report_json');
+    if (error || !data) return null;
+    return data as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}

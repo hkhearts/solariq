@@ -2,11 +2,18 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { getDb, logActivity, newId } from '../db/index.js';
 import { requireAuth } from '../middleware/auth.js';
-import { upsertSupabaseProjectRow, upsertSupabaseReportRow } from '../services/supabaseChatStore.js';
 import {
+  fetchSupabaseStorageReportJson,
+  upsertSupabaseProjectRow,
+  upsertSupabaseReportRow,
+  upsertSupabaseStructuredJsonRow,
+} from '../services/supabaseChatStore.js';
+import {
+  SQM_TO_SQFT,
   calculateCommercialSolar,
   calculateResidentialSolar,
   calculateSatelliteSolar,
+  round2,
 } from '../../../shared/solarEngine.js';
 
 export const projectsRouter = Router();
@@ -231,6 +238,43 @@ projectsRouter.get('/dashboard', async (req, res, next) => {
   }
 });
 
+projectsRouter.get('/json-report', async (_req, res, next) => {
+  try {
+    const supabaseJsonReport = await fetchSupabaseStorageReportJson();
+    if (supabaseJsonReport) {
+      res.json({ source: 'supabase_rpc:get_solariq_storage_report_json', report: supabaseJsonReport });
+      return;
+    }
+    const db = await getDb();
+    const [projRows, docRows, repRows, convRows, msgRows, sessRows, assetRows] = await Promise.all([
+      db.query<{ c: number }>('SELECT COUNT(*) as c FROM projects'),
+      db.query<{ c: number }>('SELECT COUNT(*) as c FROM uploaded_documents'),
+      db.query<{ c: number }>('SELECT COUNT(*) as c FROM reports'),
+      db.query<{ c: number }>('SELECT COUNT(*) as c FROM chat_conversations'),
+      db.query<{ c: number }>('SELECT COUNT(*) as c FROM chat_messages'),
+      db.query<{ c: number }>('SELECT COUNT(*) as c FROM user_sessions'),
+      db.query<{ c: number }>('SELECT COUNT(*) as c FROM solar_assets'),
+    ]);
+    res.json({
+      source: `local_${db.driver}_fallback`,
+      report: {
+        generated_at: new Date().toISOString(),
+        core_table_row_counts: {
+          projects: Number(projRows[0]?.c || 0),
+          uploaded_documents: Number(docRows[0]?.c || 0),
+          reports: Number(repRows[0]?.c || 0),
+          chat_conversations: Number(convRows[0]?.c || 0),
+          chat_messages: Number(msgRows[0]?.c || 0),
+          user_sessions: Number(sessRows[0]?.c || 0),
+          solar_assets: Number(assetRows[0]?.c || 0),
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 projectsRouter.get('/', async (req, res, next) => {
   try {
     const db = await getDb();
@@ -423,7 +467,62 @@ projectsRouter.post('/', async (req, res, next) => {
       );
     }
 
+    const rawRoofSqm =
+      Number(
+        (input as Record<string, unknown>).usableRooftopAreaSqm ??
+          (input as Record<string, unknown>).rooftopUsableAreaSqm ??
+          (computed.result as Record<string, unknown>).availableUsableRoofSqm ??
+          (computed.result as Record<string, unknown>).rooftopGrossAreaSqm ??
+          0,
+      ) || 0;
+    const rawOpenSqm =
+      Number(
+        (input as Record<string, unknown>).openSpaceUsableAreaSqm ??
+          (computed.result as Record<string, unknown>).openSpaceGrossAreaSqm ??
+          0,
+      ) || 0;
+    const areaLocJson = {
+      locationLabel: computed.locationLabel,
+      city: (input as Record<string, unknown>).city || computed.locationLabel.split(',')[0] || '',
+      stateKey: computed.stateKey,
+      coordinates: (input as Record<string, unknown>).coordinates || (computed.result as Record<string, unknown>).coordinates || null,
+      usableRooftopSqm: round2(rawRoofSqm),
+      usableRooftopSqft: round2(rawRoofSqm * SQM_TO_SQFT),
+      openSpaceSqm: round2(rawOpenSqm),
+    };
+    const metricsJson = {
+      systemCapacityKw: computed.capacityKw,
+      annualConsumptionKwh: computed.annualConsumptionKwh,
+      annualGenerationKwh: computed.annualGenerationKwh,
+      annualSavingsInr: computed.annualSavingsInr,
+      netInvestmentInr: computed.netInvestmentInr,
+      paybackYears: computed.paybackYears,
+      roiPct: computed.roiPct,
+    };
+
     await Promise.all([
+      upsertSupabaseStructuredJsonRow({
+        id: `json_form_${projectId}`,
+        userId,
+        sessionId: req.user!.sessionId || '',
+        recordType: 'form_analysis',
+        moduleType,
+        title,
+        formJson: input,
+        areaLocationJson: areaLocJson,
+        metricsJson,
+        reportJson: computed.result as Record<string, unknown>,
+      }),
+      upsertSupabaseStructuredJsonRow({
+        id: `json_area_${projectId}`,
+        userId,
+        sessionId: req.user!.sessionId || '',
+        recordType: 'rooftop_area_location',
+        moduleType,
+        title: `${title} — Area & Location`,
+        areaLocationJson: areaLocJson,
+        metricsJson,
+      }),
       upsertSupabaseProjectRow({
         id: projectId,
         user_id: userId,
